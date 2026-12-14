@@ -1,0 +1,222 @@
+<resources>
+    <string name="app_name">Atoll</string>
+
+    <!-- Navigation Tabs -->
+    <string name="tab_islands">Ilhas</string>
+    <string name="tab_library">Biblioteca</string>
+    <string name="tab_devices">Dispositivos</string>
+    <string name="tab_settings">Ajustes</string>
+
+    <!-- Header -->
+    <string name="action_cycle_theme">Alternar tema</string>
+    <string name="cd_cycle_theme">Alternar entre Clean Light, Clean Dark e Cyber Neon</string>
+
+    <!-- Empty States -->
+    <string name="empty_islands_title">Nenhuma ilha de abas</string>
+    <string name="empty_islands_subtitle">Suas ilhas ativas e estacionadas aparecerão aqui assim que você criá-las ou sincronizar com o PC.</string>
+    <string name="empty_library_title">Biblioteca vazia</string>
+    <string name="empty_library_subtitle">Salve links, compartilhe páginas do navegador ou importe seus favoritos em Netscape HTML ou JSON v2.</string>
+    <string name="empty_devices_title">Nenhum dispositivo pareado</string>
+    <string name="empty_devices_subtitle">Conecte-se à extensão Atoll do PC via LAN, Tailscale ou seu próprio backend de sincronização com E2EE.</string>
+    <string name="count_islands_badge">%1$d ilhas</string>
+    <string name="count_islands_singular">1 ilha</string>
+    <string name="count_bookmarks_badge">%1$d favoritos</string>
+    <string name="count_bookmarks_singular">1 favorito</string>
+
+    <!-- Settings / Appearance -->
+    <string name="settings_section_appearance">Aparência</string>
+    <string name="settings_appearance_subtitle">Escolha o pacote de tokens visuais carregado de spec/themes/.</string>
+    <string name="theme_label_cyber_neon_tui">Cyber Neon (TUI)</string>
+    <string name="theme_desc_clean_light">Superfícies elevadas claras com contraste suave e tipografia sans-serif.</string>
+    <string name="theme_desc_clean_dark">Modo escuro profundo com cartões elevados e acentos em azul elétrico.</string>
+    <string name="theme_desc_cyber_neon">Terminal monocromático compacto, bordas nítidas e paleta neon de alto contraste.</string>
+    <string name="theme_active_badge">Ativo</string>
+    <string name="settings_live_preview_title">Pré-visualização ao vivo</string>
+    <string name="settings_live_preview_palette">Paleta das 8 Ilhas</string>
+    <string name="settings_device_section">Dispositivo local</string>
+    <string name="settings_device_id_label">Identificador deste dispositivo</string>
+    <string name="settings_offline_mode_label">Armazenamento offline-first ativo</string>
+
+    <!-- Global Search -->
+    <string name="cd_global_search">Abrir busca global</string>
+    <string name="cd_close_search">Fechar busca global</string>
+    <string name="cd_clear_search">Limpar busca</string>
+    <string name="global_search_title">Busca global</string>
+    <string name="global_search_prompt">Digite palavras-chave, domínios, pastas ou tags para buscar em todo o seu acervo offline.</string>
+    <string name="global_search_empty_title">Nenhum resultado encontrado</string>
+    <string name="global_search_empty_subtitle">Tente outro termo ou verifique a ortografia.</string>
+    <string name="global_search_section_islands">Ilhas</string>
+    <string name="global_search_section_tabs">Abas em ilhas</string>
+    <string name="global_search_section_tabs_short">Abas</string>
+    <string name="global_search_section_bookmarks">Favoritos</string>
+    <string name="island_status_active">Ativa</string>
+    <string name="island_status_parked">Estacionada</string>
+
+    <!-- Share Targets -->
+    <string name="share_target_bookmark_label">Salvar Favorito</string>
+    <string name="share_target_island_label">Enviar para Ilha</string>
+    <string name="share_island_sheet_title">Enviar para Ilha</string>
+    <string name="share_island_title_label">Título da aba</string>
+    <string name="share_island_last_used_badge">Última usada</string>
+    <string name="share_island_new_button">+ Nova ilha</string>
+    <string name="share_island_new_name_label">Nome da nova ilha</string>
+    <string name="share_island_create_and_send">Criar e enviar</string>
+    <string name="share_island_cancel">Cancelar</string>
+    <string name="share_island_empty_hint">Nenhuma ilha criada ainda. Crie sua primeira ilha acima para enviar este link.</string>
+    <string name="cd_close_share_sheet">Fechar envio para ilha</string>
+
+    <!-- Settings Phase 3.3 -->
+    <string name="cd_dismiss_status">Fechar aviso</string>
+    <string name="settings_organizer_title">Smart Organizer (Offline)</string>
+    <string name="settings_organizer_counters">%1$d favoritos • %2$d pendentes</string>
+    <string name="settings_organize_pending_button">Organizar pendentes (%1$d)</string>
+    <string name="settings_organize_all_button">Reorganizar todos</string>
+    <string name="settings_organizer_custom_folders_note">Pastas personalizadas criadas por você nunca são sobrescritas.</string>
+    <string name="settings_backup_title">Backup &amp; Migração (Local / Google Drive)</string>
+    <string name="settings_backup_subtitle">O seletor nativo do Android permite salvar ou importar diretamente do Google Drive ou do armazenamento interno.</string>
+    <string name="settings_backup_import_heading">Importar</string>
+    <string name="settings_backup_export_heading">Exportar</string>
+    <string name="settings_import_html_button">Importar HTML (Navegadores)</string>
+    <string name="settings_import_json_button">Importar Backup JSON (v2 / v1)</string>
+    <string name="settings_export_html_button">Exportar HTML (Netscape)</string>
+    <string name="settings_export_json_button">Exportar Backup JSON v2</string>
+    <string name="settings_sync_about_title">Sincronização &amp; Sobre</string>
+    <string name="settings_sync_placeholder_subtitle">Sincronização BYOB + criptografia ponta a ponta (E2EE) entram na Fase 5. Seus dados permanecem 100% locais e prontos para sync.</string>
+    <string name="settings_outbox_pending_count">%1$d alterações na outbox local</string>
+    <string name="settings_device_id_compact">Dispositivo: %1$s</string>
+    <string name="settings_reopen_onboarding_button">Rever tela de boas-vindas</string>
+
+    <!-- Onboarding Clean Start -->
+    <string name="onboarding_tagline">Gerenciador universal offline-first de Ilhas de Abas e Favoritos.</string>
+    <string name="onboarding_step1_title">Escolha seu visual</string>
+    <string name="onboarding_step2_title">Como capturar links no Android</string>
+    <string name="onboarding_step2_intro">No menu Compartilhar de qualquer navegador ou app, use os 2 atalhos dedicados do Atoll:</string>
+    <string name="onboarding_share_bookmark_desc">Salva o link instantaneamente no cofre sem sair do app atual.</string>
+    <string name="onboarding_share_island_desc">Abre um seletor rápido sobre o navegador para enviar para uma Ilha.</string>
+    <string name="onboarding_step3_title">Ponto de partida</string>
+    <string name="onboarding_start_clean_button">Começar com cofre limpo</string>
+    <string name="onboarding_have_backup_label">Já tenho um backup (Importar HTML / JSON)</string>
+    <string name="onboarding_import_html_chip">HTML</string>
+    <string name="onboarding_import_json_chip">JSON</string>
+
+    <!-- LAN Server & Devices Tab (Phase 4) -->
+    <string name="lan_notification_channel_name">Servidor LAN Atoll</string>
+    <string name="lan_notification_channel_desc">Mantém o servidor local de sincronização e transferência de arquivos ativo em segundo plano.</string>
+    <string name="lan_notification_title">Atoll — Servidor LAN ativo</string>
+    <string name="lan_notification_starting">Iniciando servidor local na rede…</string>
+    <string name="lan_notification_running_summary">%1$s • %2$d cliente(s) conectado(s)</string>
+    <string name="lan_notification_action_stop">Parar servidor</string>
+
+    <string name="header_lan_badge_tui">[LAN :%1$d]</string>
+    <string name="header_lan_badge">LAN :%1$d</string>
+    <string name="cd_header_lan_active">Servidor LAN ativo na porta %1$d. Toque para abrir Dispositivos.</string>
+
+    <string name="devices_server_title">Servidor LAN &amp; Tailscale</string>
+    <string name="devices_server_subtitle">Hospede o cofre e o Hub de Arquivos localmente para parear com a extensão do PC ou qualquer navegador.</string>
+    <string name="devices_status_online">ONLINE</string>
+    <string name="devices_status_offline">OFFLINE</string>
+    <string name="devices_port_badge">Porta %1$d</string>
+    <string name="devices_clients_badge">%1$d cliente(s) WS</string>
+    <string name="devices_start_server_button">Iniciar Servidor</string>
+    <string name="devices_stop_server_button">Parar Servidor</string>
+    <string name="devices_refresh_ips_cd">Atualizar endereços de rede</string>
+    <string name="devices_urls_wifi_label">Wi-Fi Local</string>
+    <string name="devices_urls_tailscale_label">Tailscale / VPN</string>
+    <string name="devices_urls_none_hint">Nenhuma interface Wi-Fi ou Tailscale detectada. Conecte-se a uma rede e toque em atualizar.</string>
+    <string name="devices_copy_url_cd">Copiar endereço %1$s</string>
+    <string name="devices_url_copied_feedback">Endereço copiado: %1$s</string>
+    <string name="devices_pin_section_label">PIN de acesso opcional</string>
+    <string name="devices_pin_placeholder">Deixe vazio para acesso livre na LAN</string>
+    <string name="devices_pin_apply_button">Aplicar PIN</string>
+    <string name="devices_pin_remove_button">Remover PIN</string>
+    <string name="devices_pin_active_badge">PIN ativo</string>
+    <string name="devices_pin_open_badge">Sem PIN</string>
+
+    <string name="devices_files_title">Hub de Transferência de Arquivos</string>
+    <string name="devices_files_subtitle">Envie e receba arquivos entre o celular e o PC diretamente pela rede local, sem nuvem.</string>
+    <string name="devices_files_add_button">+ Adicionar arquivo do celular</string>
+    <string name="devices_files_refresh_cd">Atualizar lista de arquivos</string>
+    <string name="devices_files_empty_title">Nenhum arquivo no Hub</string>
+    <string name="devices_files_empty_subtitle">Adicione um arquivo deste celular ou envie pelo navegador do PC quando o servidor estiver online.</string>
+    <string name="devices_file_save_copy_cd">Salvar cópia de %1$s</string>
+    <string name="devices_file_delete_cd">Excluir %1$s</string>
+    <string name="devices_file_confirm_delete">Confirmar?</string>
+
+    <string name="devices_qr_title">Pareamento por QR Code</string>
+    <string name="devices_qr_subtitle">Escaneie o QR Code da extensão do PC ou cole uma URI atoll://pair para configurar sincronização (LAN, Supabase, Firebase ou Gist). Segredos e senha E2EE nunca trafegam no QR.</string>
+    <string name="devices_qr_scan_button">Escanear QR Code</string>
+    <string name="devices_qr_paste_label">Ou cole a URI atoll://pair…</string>
+    <string name="devices_qr_import_button">Importar URI</string>
+    <string name="devices_qr_copy_mine_button">Copiar minha URI</string>
+    <string name="devices_qr_open_settings_button">Abrir Ajustes de Sync</string>
+    <string name="devices_qr_imported_feedback">Pareamento importado (%1$s). Complete segredos ou senha E2EE em Ajustes.</string>
+    <string name="devices_qr_copied_feedback">URI pública de pareamento copiada para a área de transferência.</string>
+    <string name="devices_qr_not_configured_feedback">Configure um provedor de sincronização em Ajustes antes de gerar a URI.</string>
+
+    <!-- QR Scanner Dialog (Phase 5) -->
+    <string name="qr_scanner_title">Escanear QR de Pareamento</string>
+    <string name="qr_scanner_hint">Aponte a câmera para o QR Code atoll://pair exibido na extensão do PC.</string>
+    <string name="qr_scanner_permission_title">Permissão de câmera necessária</string>
+    <string name="qr_scanner_permission_subtitle">Conceda acesso à câmera para ler o QR Code de pareamento ou feche para colar a URI manualmente.</string>
+    <string name="qr_scanner_request_permission">Permitir câmera</string>
+    <string name="qr_scanner_close">Fechar</string>
+    <string name="qr_scanner_camera_error">Não foi possível iniciar a câmera neste dispositivo. Use a colagem manual de URI.</string>
+
+    <!-- Header Sync Indicator (Phase 5) -->
+    <string name="header_sync_idle">Sync</string>
+    <string name="header_sync_syncing">Sync…</string>
+    <string name="header_sync_synced">OK</string>
+    <string name="header_sync_locked">E2EE</string>
+    <string name="header_sync_error">Erro</string>
+    <string name="cd_header_sync_indicator">Status da sincronização: %1$s. Toque para sincronizar ou configurar.</string>
+
+    <!-- Sync & E2EE Settings Card (Phase 5) -->
+    <string name="sync_card_title">Sincronização (BYOB) &amp; E2EE</string>
+    <string name="sync_card_subtitle">Escolha seu próprio backend ou rede local. Criptografia AES-256-GCM opcional compatível com a extensão PC.</string>
+    <string name="sync_driver_none">Local</string>
+    <string name="sync_driver_lan">LAN / Tailscale</string>
+    <string name="sync_driver_supabase">Supabase</string>
+    <string name="sync_driver_firebase">Firebase</string>
+    <string name="sync_driver_gist">GitHub Gist</string>
+    <string name="sync_driver_none_info">Modo 100% offline ativo. Nenhum dado sai do dispositivo.</string>
+    <string name="sync_field_lan_url">URL do servidor LAN / Tailscale</string>
+    <string name="sync_field_lan_pin">PIN opcional</string>
+    <string name="sync_field_supabase_url">URL do projeto Supabase</string>
+    <string name="sync_field_supabase_key">Anon Key (pública)</string>
+    <string name="sync_field_email">E-mail da conta</string>
+    <string name="sync_field_password">Senha da conta</string>
+    <string name="sync_field_firebase_project">Project ID do Firebase</string>
+    <string name="sync_field_firebase_key">Web API Key</string>
+    <string name="sync_field_gist_token">GitHub Personal Access Token (escopo gist)</string>
+    <string name="sync_field_gist_id">ID do Gist (ou crie abaixo)</string>
+    <string name="sync_field_gist_filename">Nome do arquivo (padrão: atoll-sync-v2.json)</string>
+    <string name="sync_action_create_gist">Criar Gist Privado</string>
+    <string name="sync_action_save">Salvar</string>
+    <string name="sync_action_test">Testar</string>
+    <string name="sync_action_sync_now">Sincronizar agora</string>
+    <string name="sync_action_copy_pair">Copiar URI atoll://pair</string>
+    <string name="sync_e2ee_section_title">Criptografia Ponta a Ponta (E2EE)</string>
+    <string name="sync_e2ee_memory_note">A senha mestra fica apenas na memória volátil e nunca é salva em disco nem incluída em QR Codes.</string>
+    <string name="sync_e2ee_status_off">DESATIVADA</string>
+    <string name="sync_e2ee_status_unlocked">DESTRAVADA</string>
+    <string name="sync_e2ee_status_locked">BLOQUEADA</string>
+    <string name="sync_e2ee_passphrase_label">Senha mestra E2EE</string>
+    <string name="sync_e2ee_confirm_label">Confirmar senha mestra</string>
+    <string name="sync_e2ee_enable_button">Ativar E2EE</string>
+    <string name="sync_e2ee_unlock_button">Destravar Cofre</string>
+    <string name="sync_e2ee_lock_button">Travar Cofre</string>
+    <string name="sync_e2ee_disable_button">Desativar E2EE</string>
+    <string name="sync_e2ee_disable_confirm">Confirmar desativação?</string>
+    <string name="sync_e2ee_mismatch_error">As senhas não conferem.</string>
+    <string name="sync_status_last_sync">Última sincronização: %1$s</string>
+    <string name="sync_status_never">Ainda não sincronizado</string>
+    <string name="sync_status_report">Enviados: %1$d • Recebidos: %2$d • Aplicados: %3$d</string>
+
+    <!-- 4x1 Home Screen Widget (Phase 5) -->
+    <string name="widget_description">Atoll — acesso rápido à busca, favoritos, dispositivos e contagem do cofre.</string>
+    <string name="widget_counts_format">%1$d ilhas • %2$d links</string>
+    <string name="widget_lan_badge">LAN</string>
+    <string name="widget_cd_search">Buscar no Atoll</string>
+    <string name="widget_cd_add_bookmark">Adicionar favorito no Atoll</string>
+    <string name="widget_cd_devices">Abrir Dispositivos e LAN no Atoll</string>
+</resources>

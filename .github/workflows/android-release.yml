@@ -1,0 +1,143 @@
+name: Android Release
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'SemVer increment mode'
+        required: true
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compute next SemVer tag
+        id: semver
+        shell: bash
+        run: |
+          LATEST_TAG=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
+          if [ -z "$LATEST_TAG" ]; then
+            MAJOR=0
+            MINOR=1
+            PATCH=0
+            NEXT_TAG="v0.1.0"
+          else
+            CLEAN="${LATEST_TAG#v}"
+            IFS='.' read -r MAJOR MINOR PATCH <<< "$CLEAN"
+            BUMP="${{ github.event.inputs.bump || 'auto' }}"
+            if [ "$BUMP" = "auto" ]; then
+              COMMITS=$(git log "${LATEST_TAG}..HEAD" --pretty=format:"%s%n%b")
+              if echo "$COMMITS" | grep -qE 'BREAKING CHANGE|!:'; then
+                BUMP="major"
+              elif echo "$COMMITS" | grep -qE '^feat(\(.+\))?:'; then
+                BUMP="minor"
+              else
+                BUMP="patch"
+              fi
+            fi
+            case "$BUMP" in
+              major)
+                MAJOR=$((MAJOR + 1))
+                MINOR=0
+                PATCH=0
+                ;;
+              minor)
+                MINOR=$((MINOR + 1))
+                PATCH=0
+                ;;
+              *)
+                PATCH=$((PATCH + 1))
+                ;;
+            esac
+            NEXT_TAG="v${MAJOR}.${MINOR}.${PATCH}"
+          fi
+          echo "tag=${NEXT_TAG}" >> "$GITHUB_OUTPUT"
+          echo "Resolved release tag: ${NEXT_TAG}"
+
+      - name: Run unit & Robolectric tests and assemble Debug APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:testDebugUnitTest :app:assembleDebug
+
+      - name: Prepare debug release artifact
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          DEBUG_APK=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          if [ -z "$DEBUG_APK" ]; then
+            echo "Debug APK not found!" >&2
+            exit 1
+          fi
+          cp "$DEBUG_APK" "release-assets/Atoll-android-${{ steps.semver.outputs.tag }}-debug.apk"
+
+      - name: Build signed Release APK (when keystore secrets are configured)
+        if: >-
+          secrets.KEYSTORE_BASE64 != '' &&
+          secrets.KEYSTORE_PASSWORD != '' &&
+          secrets.KEY_ALIAS != '' &&
+          secrets.KEY_PASSWORD != ''
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > release-upload.keystore
+          ./gradlew :app:assembleRelease \
+            -Pandroid.injected.signing.store.file="$(pwd)/release-upload.keystore" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+          RELEASE_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          if [ -n "$RELEASE_APK" ]; then
+            cp "$RELEASE_APK" "release-assets/Atoll-android-${{ steps.semver.outputs.tag }}-release.apk"
+          fi
+          rm -f release-upload.keystore
+
+      - name: Upload APK artifacts (30 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Atoll-android-${{ steps.semver.outputs.tag }}
+          path: release-assets/*.apk
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.semver.outputs.tag }}
+          name: "Atoll Android ${{ steps.semver.outputs.tag }}"
+          generate_release_notes: true
+          files: release-assets/*.apk

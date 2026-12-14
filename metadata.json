@@ -1,0 +1,6 @@
+{
+  "name": "Atoll",
+  "description": "Offline-first native Android manager for Tab Islands, Bookmarks, and LAN File Transfers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

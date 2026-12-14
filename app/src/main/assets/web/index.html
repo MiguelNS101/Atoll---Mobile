@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Atoll — Hub LAN</title>
+  <link rel="stylesheet" href="/api/v2/theme.css" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--atoll-bg);
+      color: var(--atoll-text-primary);
+      font-family: var(--atoll-font-ui);
+      font-size: var(--atoll-font-size);
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+    .shell {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--atoll-list-gap);
+    }
+    .topbar {
+      background: var(--atoll-surface);
+      border: var(--atoll-border-width) solid var(--atoll-border);
+      border-radius: var(--atoll-radius-card);
+      padding: var(--atoll-card-padding);
+      box-shadow: var(--atoll-card-shadow);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .brand-title {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: var(--atoll-heading-weight);
+      text-transform: var(--atoll-text-transform);
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--atoll-radius-chip);
+      background: var(--atoll-surface-elevated);
+      border: var(--atoll-border-width) solid var(--atoll-border);
+      color: var(--atoll-text-muted);
+      font-size: 0.85em;
+      font-weight: var(--atoll-heading-weight);
+      text-transform: var(--atoll-text-transform);
+    }
+    .chip-accent {
+      color: var(--atoll-primary);
+      border-color: var(--atoll-border-focus);
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--atoll-text-muted);
+      display: inline-block;
+    }
+    .status-dot.online { background: var(--atoll-island-green); }
+    .status-dot.error { background: var(--atoll-error); }
+    .card {
+      background: var(--atoll-surface);
+      border: var(--atoll-border-width) solid var(--atoll-border);
+      border-radius: var(--atoll-radius-card);
+      padding: var(--atoll-card-padding);
+      box-shadow: var(--atoll-card-shadow);
+    }
+    .card h2 {
+      margin: 0 0 8px 0;
+      font-size: 1.05rem;
+      font-weight: var(--atoll-heading-weight);
+      text-transform: var(--atoll-text-transform);
+    }
+    .muted { color: var(--atoll-text-muted); }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      appearance: none;
+      cursor: pointer;
+      min-height: var(--atoll-item-min-height);
+      padding: 8px 14px;
+      border-radius: var(--atoll-radius-btn);
+      border: var(--atoll-border-width) solid var(--atoll-border);
+      background: var(--atoll-surface-elevated);
+      color: var(--atoll-text-primary);
+      font-family: inherit;
+      font-size: inherit;
+      font-weight: var(--atoll-heading-weight);
+      text-transform: var(--atoll-text-transform);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: border-color 120ms ease, opacity 120ms ease;
+    }
+    .btn:hover { border-color: var(--atoll-border-focus); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--atoll-primary);
+      color: var(--atoll-on-primary);
+      border-color: var(--atoll-primary);
+    }
+    .btn-danger {
+      color: var(--atoll-error);
+      border-color: var(--atoll-error);
+      background: var(--atoll-surface);
+    }
+    .btn-tab-active {
+      border-color: var(--atoll-border-focus);
+      color: var(--atoll-primary);
+    }
+    .input {
+      width: 100%;
+      min-height: var(--atoll-item-min-height);
+      padding: 8px 12px;
+      border-radius: var(--atoll-radius-input);
+      border: var(--atoll-border-width) solid var(--atoll-border);
+      background: var(--atoll-bg);
+      color: var(--atoll-text-primary);
+      font-family: inherit;
+      font-size: inherit;
+      outline: none;
+    }
+    .input:focus { border-color: var(--atoll-border-focus); }
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .dropzone {
+      border: 2px dashed var(--atoll-border);
+      border-radius: var(--atoll-radius-card);
+      background: var(--atoll-surface-elevated);
+      padding: 24px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 140ms ease;
+    }
+    .dropzone.dragover {
+      border-color: var(--atoll-primary);
+    }
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      border-radius: var(--atoll-radius-chip);
+      background: var(--atoll-surface-elevated);
+      border: var(--atoll-border-width) solid var(--atoll-border);
+      overflow: hidden;
+      margin-top: 10px;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--atoll-primary);
+      transition: width 100ms linear;
+    }
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--atoll-list-gap);
+      margin-top: 12px;
+    }
+    .list-item {
+      background: var(--atoll-surface-elevated);
+      border: var(--atoll-border-width) solid var(--atoll-border);
+      border-radius: var(--atoll-radius-btn);
+      padding: 10px 12px;
+      min-height: var(--atoll-item-min-height);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .item-main {
+      min-width: 0;
+      flex: 1 1 220px;
+    }
+    .item-title {
+      font-weight: var(--atoll-heading-weight);
+      word-break: break-word;
+    }
+    .item-meta {
+      font-size: 0.85em;
+      color: var(--atoll-text-muted);
+      word-break: break-all;
+    }
+    .item-link {
+      color: var(--atoll-primary);
+      text-decoration: none;
+      font-weight: var(--atoll-heading-weight);
+      word-break: break-word;
+    }
+    .item-link:hover { text-decoration: underline; }
+    .banner {
+      padding: 10px 12px;
+      border-radius: var(--atoll-radius-btn);
+      border: var(--atoll-border-width) solid var(--atoll-border);
+      background: var(--atoll-surface-elevated);
+    }
+    .banner-error {
+      border-color: var(--atoll-error);
+      color: var(--atoll-error);
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: var(--atoll-list-gap);
+      margin-bottom: 12px;
+    }
+    .stat-box {
+      background: var(--atoll-surface-elevated);
+      border: var(--atoll-border-width) solid var(--atoll-border);
+      border-radius: var(--atoll-radius-btn);
+      padding: 12px;
+    }
+    .stat-value {
+      font-size: 1.4rem;
+      font-weight: var(--atoll-heading-weight);
+      color: var(--atoll-primary);
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <h1 class="brand-title">Atoll Hub LAN</h1>
+        <span id="deviceChip" class="chip">Carregando...</span>
+        <span id="wsChip" class="chip">
+          <span id="wsDot" class="status-dot"></span>
+          <span id="wsText">Desconectado</span>
+        </span>
+      </div>
+      <div class="row">
+        <button id="refreshBtn" class="btn" type="button">Atualizar</button>
+        <button id="lockBtn" class="btn hidden" type="button">Bloquear</button>
+      </div>
+    </header>
+
+    <div id="statusBanner" class="banner hidden" role="status"></div>
+
+    <section id="pinGate" class="card hidden">
+      <h2>Acesso protegido por PIN</h2>
+      <p class="muted">Informe o PIN exibido no app Atoll do celular para liberar transferências e consulta ao cofre.</p>
+      <form id="pinForm" class="row" autocomplete="off">
+        <input id="pinInput" class="input" type="password" inputmode="numeric" placeholder="Digite o PIN..." style="flex: 1 1 200px;" required />
+        <button class="btn btn-primary" type="submit">Desbloquear</button>
+      </form>
+    </section>
+
+    <main id="appMain" class="hidden" style="display: flex; flex-direction: column; gap: var(--atoll-list-gap);">
+      <nav class="tabs" aria-label="Seções do Hub LAN">
+        <button id="tabFilesBtn" class="btn btn-tab-active" type="button">Transferência de Arquivos</button>
+        <button id="tabVaultBtn" class="btn" type="button">Status &amp; Cofre Rápido</button>
+      </nav>
+
+      <section id="panelFiles" class="card">
+        <h2>Transferência de Arquivos</h2>
+        <p class="muted">Envie arquivos diretamente para o celular ou baixe arquivos compartilhados pela rede local / Tailscale.</p>
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Arraste arquivos ou clique para enviar">
+          <div style="font-weight: var(--atoll-heading-weight);">Arraste arquivos aqui ou clique para escolher</div>
+          <div class="muted" style="margin-top: 4px; font-size: 0.9em;">Transferência local direta — 100% offline, sem nuvem.</div>
+          <input id="fileInput" type="file" multiple class="hidden" />
+        </div>
+        <div id="uploadProgressWrap" class="hidden">
+          <div id="uploadProgressLabel" class="muted" style="margin-top: 8px; font-size: 0.9em;"></div>
+          <div class="progress-track">
+            <div id="uploadProgressFill" class="progress-fill"></div>
+          </div>
+        </div>
+        <div id="filesList" class="list"></div>
+      </section>
+
+      <section id="panelVault" class="card hidden">
+        <h2>Status &amp; Cofre Rápido</h2>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div id="statIslands" class="stat-value">0</div>
+            <div class="muted">Ilhas ativas</div>
+          </div>
+          <div class="stat-box">
+            <div id="statTabs" class="stat-value">0</div>
+            <div class="muted">Abas em ilhas</div>
+          </div>
+          <div class="stat-box">
+            <div id="statBookmarks" class="stat-value">0</div>
+            <div class="muted">Favoritos</div>
+          </div>
+        </div>
+        <input id="vaultSearchInput" class="input" type="search" placeholder="Filtrar ilhas, abas e favoritos..." />
+        <div id="vaultList" class="list"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var state = {
+        pin: "",
+        pinRequired: false,
+        activeTab: "files",
+        meta: null,
+        files: [],
+        islands: [],
+        tabs: [],
+        bookmarks: [],
+        ws: null,
+        reconnectTimer: null
+      };
+
+      var el = {
+        deviceChip: document.getElementById("deviceChip"),
+        wsDot: document.getElementById("wsDot"),
+        wsText: document.getElementById("wsText"),
+        refreshBtn: document.getElementById("refreshBtn"),
+        lockBtn: document.getElementById("lockBtn"),
+        statusBanner: document.getElementById("statusBanner"),
+        pinGate: document.getElementById("pinGate"),
+        pinForm: document.getElementById("pinForm"),
+        pinInput: document.getElementById("pinInput"),
+        appMain: document.getElementById("appMain"),
+        tabFilesBtn: document.getElementById("tabFilesBtn"),
+        tabVaultBtn: document.getElementById("tabVaultBtn"),
+        panelFiles: document.getElementById("panelFiles"),
+        panelVault: document.getElementById("panelVault"),
+        dropzone: document.getElementById("dropzone"),
+        fileInput: document.getElementById("fileInput"),
+        uploadProgressWrap: document.getElementById("uploadProgressWrap"),
+        uploadProgressLabel: document.getElementById("uploadProgressLabel"),
+        uploadProgressFill: document.getElementById("uploadProgressFill"),
+        filesList: document.getElementById("filesList"),
+        statIslands: document.getElementById("statIslands"),
+        statTabs: document.getElementById("statTabs"),
+        statBookmarks: document.getElementById("statBookmarks"),
+        vaultSearchInput: document.getElementById("vaultSearchInput"),
+        vaultList: document.getElementById("vaultList")
+      };
+
+      function showBanner(message, isError) {
+        if (!message) {
+          el.statusBanner.classList.add("hidden");
+          el.statusBanner.textContent = "";
+          el.statusBanner.classList.remove("banner-error");
+          return;
+        }
+        el.statusBanner.textContent = message;
+        el.statusBanner.classList.remove("hidden");
+        if (isError) {
+          el.statusBanner.classList.add("banner-error");
+        } else {
+          el.statusBanner.classList.remove("banner-error");
+        }
+      }
+
+      function clearNode(node) {
+        while (node.firstChild) {
+          node.removeChild(node.firstChild);
+        }
+      }
+
+      function formatBytes(bytes) {
+        if (bytes < 1024) return bytes + " B";
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+        if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+        return (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+      }
+
+      function formatDate(ms) {
+        if (!ms) return "";
+        try {
+          return new Date(ms).toLocaleString();
+        } catch (_) {
+          return "";
+        }
+      }
+
+      function isSafeHttpUrl(url) {
+        return typeof url === "string" && (url.indexOf("https://") === 0 || url.indexOf("http://") === 0);
+      }
+
+      function authHeaders(extra) {
+        var headers = Object.assign({}, extra || {});
+        if (state.pin) {
+          headers["x-auth-pin"] = state.pin;
+        }
+        return headers;
+      }
+
+      function lockSession(message) {
+        disconnectWs();
+        state.pin = "";
+        el.pinInput.value = "";
+        el.appMain.classList.add("hidden");
+        el.pinGate.classList.remove("hidden");
+        el.lockBtn.classList.add("hidden");
+        if (message) {
+          showBanner(message, true);
+        }
+      }
+
+      function setWsStatus(mode, text) {
+        el.wsDot.className = "status-dot" + (mode ? " " + mode : "");
+        el.wsText.textContent = text;
+      }
+
+      function disconnectWs() {
+        if (state.reconnectTimer) {
+          clearTimeout(state.reconnectTimer);
+          state.reconnectTimer = null;
+        }
+        if (state.ws) {
+          try { state.ws.close(); } catch (_) {}
+          state.ws = null;
+        }
+        setWsStatus("", "Desconectado");
+      }
+
+      function connectWs() {
+        disconnectWs();
+        var proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+        var query = state.pin ? "?pin=" + encodeURIComponent(state.pin) : "";
+        var wsUrl = proto + "//" + window.location.host + "/api/v2/ws" + query;
+
+        try {
+          var socket = new WebSocket(wsUrl);
+          state.ws = socket;
+          setWsStatus("", "Conectando...");
+
+          socket.onopen = function () {
+            setWsStatus("online", "Tempo real ativo");
+          };
+
+          socket.onmessage = function (evt) {
+            try {
+              var msg = JSON.parse(evt.data);
+              if (msg && msg.type === "files_changed") {
+                loadFiles();
+              } else if (msg && msg.type === "delta") {
+                loadVault();
+              }
+            } catch (_) {}
+          };
+
+          socket.onclose = function (evt) {
+            state.ws = null;
+            if (evt && evt.code === 1008) {
+              lockSession("PIN alterado ou inválido. Informe o PIN atual.");
+              return;
+            }
+            setWsStatus("error", "Reconectando...");
+            state.reconnectTimer = setTimeout(function () {
+              if (!el.appMain.classList.contains("hidden")) {
+                connectWs();
+              }
+            }, 3000);
+          };
+        } catch (_) {
+          setWsStatus("error", "WS indisponível");
+        }
+      }
+
+      async function apiFetch(path, options) {
+        var opts = Object.assign({}, options || {});
+        opts.headers = authHeaders(opts.headers);
+        var resp = await fetch(path, opts);
+        if (resp.status === 401) {
+          lockSession("Sessão bloqueada: PIN inválido ou alterado.");
+          throw new Error("UNAUTHORIZED");
+        }
+        return resp;
+      }
+
+      async function loadMeta() {
+        var resp = await fetch("/api/v2/meta", { cache: "no-store" });
+        if (!resp.ok) throw new Error("Falha ao consultar metadados.");
+        var meta = await resp.json();
+        state.meta = meta;
+        state.pinRequired = Boolean(meta.pinRequired);
+        el.deviceChip.textContent = (meta.deviceName || "Atoll Android") + " • v" + (meta.version || 2);
+
+        if (state.pinRequired && !state.pin) {
+          el.pinGate.classList.remove("hidden");
+          el.appMain.classList.add("hidden");
+          el.lockBtn.classList.add("hidden");
+          el.pinInput.focus();
+        } else {
+          enterApp();
+        }
+      }
+
+      async function enterApp() {
+        el.pinGate.classList.add("hidden");
+        el.appMain.classList.remove("hidden");
+        if (state.pinRequired) {
+          el.lockBtn.classList.remove("hidden");
+        } else {
+          el.lockBtn.classList.add("hidden");
+        }
+        showBanner("", false);
+        connectWs();
+        await Promise.all([loadFiles(), loadVault()]);
+      }
+
+      async function loadFiles() {
+        try {
+          var resp = await apiFetch("/api/v2/files", { cache: "no-store" });
+          if (!resp.ok) throw new Error("Falha ao listar arquivos.");
+          var files = await resp.json();
+          state.files = Array.isArray(files) ? files : [];
+          renderFiles();
+        } catch (err) {
+          if (err && err.message !== "UNAUTHORIZED") {
+            showBanner("Não foi possível carregar os arquivos.", true);
+          }
+        }
+      }
+
+      function renderFiles() {
+        clearNode(el.filesList);
+        if (!state.files.length) {
+          var empty = document.createElement("div");
+          empty.className = "muted";
+          empty.style.padding = "12px 4px";
+          empty.textContent = "Nenhum arquivo no Hub ainda. Envie um arquivo acima ou pelo celular.";
+          el.filesList.appendChild(empty);
+          return;
+        }
+
+        state.files.forEach(function (file) {
+          var row = document.createElement("div");
+          row.className = "list-item";
+
+          var main = document.createElement("div");
+          main.className = "item-main";
+
+          var title = document.createElement("div");
+          title.className = "item-title";
+          title.textContent = file.name;
+
+          var meta = document.createElement("div");
+          meta.className = "item-meta";
+          meta.textContent = formatBytes(file.size || 0) + (file.modified ? " • " + formatDate(file.modified) : "");
+
+          main.appendChild(title);
+          main.appendChild(meta);
+
+          var actions = document.createElement("div");
+          actions.className = "row";
+
+          var dlBtn = document.createElement("button");
+          dlBtn.type = "button";
+          dlBtn.className = "btn btn-primary";
+          dlBtn.textContent = "Baixar";
+          dlBtn.addEventListener("click", function () { downloadFile(file.name); });
+
+          var delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn btn-danger";
+          delBtn.textContent = "Excluir";
+          var confirmDelete = false;
+          delBtn.addEventListener("click", function () {
+            if (!confirmDelete) {
+              confirmDelete = true;
+              delBtn.textContent = "Confirmar?";
+              setTimeout(function () {
+                confirmDelete = false;
+                delBtn.textContent = "Excluir";
+              }, 3500);
+              return;
+            }
+            deleteFile(file.name);
+          });
+
+          actions.appendChild(dlBtn);
+          actions.appendChild(delBtn);
+
+          row.appendChild(main);
+          row.appendChild(actions);
+          el.filesList.appendChild(row);
+        });
+      }
+
+      async function downloadFile(fileName) {
+        try {
+          var resp = await apiFetch("/api/v2/download?file=" + encodeURIComponent(fileName));
+          if (!resp.ok) throw new Error("Download falhou.");
+          var blob = await resp.blob();
+          var url = URL.createObjectURL(blob);
+          var link = document.createElement("a");
+          link.href = url;
+          link.download = fileName;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        } catch (err) {
+          if (err && err.message !== "UNAUTHORIZED") {
+            showBanner("Erro ao baixar " + fileName, true);
+          }
+        }
+      }
+
+      async function deleteFile(fileName) {
+        try {
+          var resp = await apiFetch("/api/v2/files?file=" + encodeURIComponent(fileName), {
+            method: "DELETE"
+          });
+          if (!resp.ok) throw new Error("Falha ao excluir.");
+          showBanner("Arquivo removido: " + fileName, false);
+          await loadFiles();
+        } catch (err) {
+          if (err && err.message !== "UNAUTHORIZED") {
+            showBanner("Erro ao remover " + fileName, true);
+          }
+        }
+      }
+
+      function uploadSingleFile(file) {
+        return new Promise(function (resolve, reject) {
+          var xhr = new XMLHttpRequest();
+          xhr.open("POST", "/api/v2/upload", true);
+          xhr.setRequestHeader("x-file-name", encodeURIComponent(file.name));
+          if (state.pin) {
+            xhr.setRequestHeader("x-auth-pin", state.pin);
+          }
+          xhr.upload.onprogress = function (evt) {
+            if (evt.lengthComputable) {
+              var pct = Math.round((evt.loaded / evt.total) * 100);
+              el.uploadProgressFill.style.width = pct + "%";
+              el.uploadProgressLabel.textContent = "Enviando " + file.name + " (" + pct + "%)...";
+            }
+          };
+          xhr.onload = function () {
+            if (xhr.status === 401) {
+              lockSession("PIN inválido ou expirado durante o upload.");
+              reject(new Error("UNAUTHORIZED"));
+            } else if (xhr.status >= 200 && xhr.status < 300) {
+              resolve();
+            } else {
+              reject(new Error("HTTP " + xhr.status));
+            }
+          };
+          xhr.onerror = function () { reject(new Error("NETWORK")); };
+          xhr.send(file);
+        });
+      }
+
+      async function handleUploadFiles(fileList) {
+        if (!fileList || !fileList.length) return;
+        el.uploadProgressWrap.classList.remove("hidden");
+        var uploaded = 0;
+        for (var i = 0; i < fileList.length; i++) {
+          var file = fileList[i];
+          el.uploadProgressFill.style.width = "0%";
+          el.uploadProgressLabel.textContent = "Enviando " + file.name + "...";
+          try {
+            await uploadSingleFile(file);
+            uploaded++;
+          } catch (err) {
+            if (err && err.message === "UNAUTHORIZED") {
+              el.uploadProgressWrap.classList.add("hidden");
+              return;
+            }
+            showBanner("Falha ao enviar " + file.name, true);
+          }
+        }
+        el.uploadProgressWrap.classList.add("hidden");
+        if (uploaded > 0) {
+          showBanner(uploaded === 1 ? "1 arquivo enviado com sucesso." : uploaded + " arquivos enviados com sucesso.", false);
+          await loadFiles();
+        }
+      }
+
+      async function loadVault() {
+        try {
+          var resp = await apiFetch("/api/v2/sync/pull?since=0", { cache: "no-store" });
+          if (!resp.ok) throw new Error("Falha ao consultar cofre.");
+          var data = await resp.json();
+          var records = Array.isArray(data.records) ? data.records : [];
+          var islands = [];
+          var tabs = [];
+          var bookmarks = [];
+
+          records.forEach(function (rec) {
+            if (rec.deletedAt != null || rec.encrypted) return;
+            try {
+              var obj = JSON.parse(rec.payload);
+              if (rec.entityType === "island") islands.push(obj);
+              else if (rec.entityType === "island_tab") tabs.push(obj);
+              else if (rec.entityType === "bookmark") bookmarks.push(obj);
+            } catch (_) {}
+          });
+
+          state.islands = islands;
+          state.tabs = tabs;
+          state.bookmarks = bookmarks;
+          renderVault();
+        } catch (err) {
+          if (err && err.message !== "UNAUTHORIZED") {
+            showBanner("Não foi possível carregar o cofre.", true);
+          }
+        }
+      }
+
+      function renderVault() {
+        el.statIslands.textContent = String(state.islands.length);
+        el.statTabs.textContent = String(state.tabs.length);
+        el.statBookmarks.textContent = String(state.bookmarks.length);
+
+        var query = (el.vaultSearchInput.value || "").trim().toLowerCase();
+        clearNode(el.vaultList);
+
+        var items = [];
+        state.islands.forEach(function (isl) {
+          var text = (isl.name || "").toLowerCase();
+          if (!query || text.indexOf(query) !== -1) {
+            var count = state.tabs.filter(function (t) { return t.islandId === isl.id; }).length;
+            items.push({
+              kind: "ILHA",
+              title: isl.name || "Sem nome",
+              subtitle: count + (count === 1 ? " aba" : " abas") + " • " + (isl.status === "parked" ? "Estacionada" : "Ativa"),
+              url: null
+            });
+          }
+        });
+
+        state.bookmarks.forEach(function (bm) {
+          var hay = ((bm.title || "") + " " + (bm.domain || "") + " " + (bm.folderPath || "")).toLowerCase();
+          if (!query || hay.indexOf(query) !== -1) {
+            items.push({
+              kind: "FAVORITO",
+              title: bm.title || bm.domain || bm.url,
+              subtitle: (bm.folderPath || "Geral") + " • " + (bm.domain || ""),
+              url: bm.url
+            });
+          }
+        });
+
+        if (!items.length) {
+          var empty = document.createElement("div");
+          empty.className = "muted";
+          empty.style.padding = "12px 4px";
+          empty.textContent = query ? "Nenhum item encontrado para essa busca." : "Cofre ainda vazio neste dispositivo.";
+          el.vaultList.appendChild(empty);
+          return;
+        }
+
+        items.slice(0, 100).forEach(function (item) {
+          var row = document.createElement("div");
+          row.className = "list-item";
+
+          var main = document.createElement("div");
+          main.className = "item-main";
+
+          if (item.url && isSafeHttpUrl(item.url)) {
+            var link = document.createElement("a");
+            link.className = "item-link";
+            link.href = item.url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = item.title;
+            main.appendChild(link);
+          } else {
+            var title = document.createElement("div");
+            title.className = "item-title";
+            title.textContent = item.title;
+            main.appendChild(title);
+          }
+
+          var sub = document.createElement("div");
+          sub.className = "item-meta";
+          sub.textContent = item.subtitle;
+          main.appendChild(sub);
+
+          var badge = document.createElement("span");
+          badge.className = "chip chip-accent";
+          badge.textContent = item.kind;
+
+          row.appendChild(main);
+          row.appendChild(badge);
+          el.vaultList.appendChild(row);
+        });
+      }
+
+      function switchTab(tab) {
+        state.activeTab = tab;
+        var isFiles = tab === "files";
+        el.panelFiles.classList.toggle("hidden", !isFiles);
+        el.panelVault.classList.toggle("hidden", isFiles);
+        el.tabFilesBtn.classList.toggle("btn-tab-active", isFiles);
+        el.tabVaultBtn.classList.toggle("btn-tab-active", !isFiles);
+      }
+
+      el.pinForm.addEventListener("submit", async function (evt) {
+        evt.preventDefault();
+        var candidate = el.pinInput.value.trim();
+        if (!candidate) return;
+        try {
+          var resp = await fetch("/api/v2/auth/verify", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-auth-pin": candidate
+            },
+            body: JSON.stringify({ pin: candidate })
+          });
+          if (resp.ok) {
+            state.pin = candidate;
+            await enterApp();
+          } else {
+            showBanner("PIN incorreto. Verifique o PIN no app Atoll.", true);
+            el.pinInput.select();
+          }
+        } catch (_) {
+          showBanner("Erro de conexão ao verificar PIN.", true);
+        }
+      });
+
+      el.lockBtn.addEventListener("click", function () {
+        lockSession("Sessão bloqueada.");
+      });
+
+      el.refreshBtn.addEventListener("click", function () {
+        // Reload theme stylesheet dynamically in case theme changed on Android
+        var link = document.querySelector('link[href^="/api/v2/theme.css"]');
+        if (link) {
+          link.href = "/api/v2/theme.css?t=" + Date.now();
+        }
+        loadMeta().catch(function () {
+          showBanner("Não foi possível contatar o servidor Atoll.", true);
+        });
+      });
+
+      el.tabFilesBtn.addEventListener("click", function () { switchTab("files"); });
+      el.tabVaultBtn.addEventListener("click", function () { switchTab("vault"); });
+      el.vaultSearchInput.addEventListener("input", renderVault);
+
+      el.dropzone.addEventListener("click", function () { el.fileInput.click(); });
+      el.dropzone.addEventListener("keydown", function (evt) {
+        if (evt.key === "Enter" || evt.key === " ") {
+          evt.preventDefault();
+          el.fileInput.click();
+        }
+      });
+      el.fileInput.addEventListener("change", function () {
+        handleUploadFiles(el.fileInput.files);
+        el.fileInput.value = "";
+      });
+      el.dropzone.addEventListener("dragover", function (evt) {
+        evt.preventDefault();
+        el.dropzone.classList.add("dragover");
+      });
+      el.dropzone.addEventListener("dragleave", function () {
+        el.dropzone.classList.remove("dragover");
+      });
+      el.dropzone.addEventListener("drop", function (evt) {
+        evt.preventDefault();
+        el.dropzone.classList.remove("dragover");
+        if (evt.dataTransfer && evt.dataTransfer.files) {
+          handleUploadFiles(evt.dataTransfer.files);
+        }
+      });
+
+      loadMeta().catch(function () {
+        showBanner("Servidor Atoll indisponível no momento.", true);
+      });
+    })();
+  </script>
+</body>
+</html>

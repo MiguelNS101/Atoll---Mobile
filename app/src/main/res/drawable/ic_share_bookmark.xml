@@ -1,0 +1,18 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- High-contrast cobalt badge for Atoll Bookmark Share Target -->
+    <path
+        android:fillColor="#2563EB"
+        android:pathData="M24,2C36.15,2 46,11.85 46,24C46,36.15 36.15,46 24,46C11.85,46 2,36.15 2,24C2,11.85 11.85,2 24,2Z" />
+    <!-- Crisp white bookmark ribbon silhouette -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M17,12H31C32.1,12 33,12.9 33,14V36L24,31.5L15,36V14C15,12.9 15.9,12 17,12Z" />
+    <!-- Subtle inner highlight notch -->
+    <path
+        android:fillColor="#2563EB"
+        android:pathData="M24,17.2L25.45,20.15L28.7,20.62L26.35,22.91L26.9,26.15L24,24.62L21.1,26.15L21.65,22.91L19.3,20.62L22.55,20.15Z" />
+</vector>

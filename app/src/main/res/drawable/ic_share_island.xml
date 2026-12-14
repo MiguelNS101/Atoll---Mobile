@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- High-contrast teal/cyan badge visually distinct from Bookmark icon -->
+    <path
+        android:fillColor="#0891B2"
+        android:pathData="M24,2C36.15,2 46,11.85 46,24C46,36.15 36.15,46 24,46C11.85,46 2,36.15 2,24C2,11.85 11.85,2 24,2Z" />
+    <!-- Top island layer -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,12L36,19L24,26L12,19L24,12Z" />
+    <!-- Middle stacked layer -->
+    <path
+        android:fillColor="#E0F2FE"
+        android:pathData="M14.1,23.5L24,29.2L33.9,23.5L36,24.75L24,31.75L12,24.75L14.1,23.5Z" />
+    <!-- Bottom stacked layer -->
+    <path
+        android:fillColor="#BAE6FD"
+        android:pathData="M14.1,28.5L24,34.2L33.9,28.5L36,29.75L24,36.75L12,29.75L14.1,28.5Z" />
+</vector>
