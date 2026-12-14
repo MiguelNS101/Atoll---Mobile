@@ -88,6 +88,25 @@ jobs:
           echo "tag=${NEXT_TAG}" >> "$GITHUB_OUTPUT"
           echo "Resolved release tag: ${NEXT_TAG}"
 
+      - name: Prepare debug keystore
+        shell: bash
+        run: |
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              base64 --decode debug.keystore.base64 > debug.keystore
+            else
+              keytool -genkeypair -v \
+                -keystore debug.keystore \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+          fi
+
       - name: Run unit & Robolectric tests and assemble Debug APK
         run: |
           chmod +x ./gradlew
@@ -119,6 +138,9 @@ jobs:
           fi
           trap 'rm -f release-upload.keystore' EXIT
           echo "$KEYSTORE_BASE64" | base64 --decode > release-upload.keystore
+          KEYSTORE_PATH="$(pwd)/release-upload.keystore" \
+          STORE_PASSWORD="$KEYSTORE_PASSWORD" \
+          KEY_PASSWORD="$KEY_PASSWORD" \
           ./gradlew :app:assembleRelease \
             -Pandroid.injected.signing.store.file="$(pwd)/release-upload.keystore" \
             -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
