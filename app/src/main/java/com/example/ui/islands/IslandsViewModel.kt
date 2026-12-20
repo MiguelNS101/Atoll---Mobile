@@ -1,5 +1,7 @@
 package com.example.ui.islands
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -7,12 +9,16 @@ import com.example.AppContainer
 import com.example.core.Island
 import com.example.core.IslandStatus
 import com.example.core.IslandTab
+import com.example.core.IslandsTransfer
 import com.example.data.local.LocalSettingsRepository
 import com.example.data.repository.AddTabStatus
 import com.example.data.repository.IslandBookmarkBridgeUseCases
 import com.example.data.repository.IslandsUseCases
+import com.example.data.repository.MaintenanceUseCases
 import com.example.data.repository.OutboxRepository
 import com.example.data.repository.PromoteAfterAction
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +26,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class IslandWithTabs(
     val island: Island,
@@ -30,6 +37,8 @@ data class IslandsUiState(
     val islands: List<IslandWithTabs> = emptyList(),
     val expandedIslandIds: Set<String> = emptySet(),
     val focusedIslandId: String? = null,
+    val viewMode: String = LocalSettingsRepository.ISLANDS_VIEW_LIST,
+    val isBusy: Boolean = false,
     val statusMessage: String? = null,
 ) {
     val totalTabs: Int get() = islands.sumOf { it.tabs.size }
@@ -40,10 +49,12 @@ class IslandsViewModel(
     private val localSettings: LocalSettingsRepository,
     private val islandsUseCases: IslandsUseCases,
     private val bridgeUseCases: IslandBookmarkBridgeUseCases,
+    private val maintenanceUseCases: MaintenanceUseCases,
 ) : ViewModel() {
 
     private val expandedIslandIds = MutableStateFlow<Set<String>>(emptySet())
     private val focusedIslandId = MutableStateFlow<String?>(null)
+    private val isBusy = MutableStateFlow(false)
     private val statusMessage = MutableStateFlow<String?>(null)
 
     private val currentDeviceId: StateFlow<String> = localSettings.deviceId.stateIn(
@@ -75,16 +86,26 @@ class IslandsViewModel(
             }
     }
 
+    private val viewPrefsState = combine(
+        localSettings.islandsViewMode,
+        isBusy,
+        statusMessage,
+    ) { viewMode, busy, status ->
+        Triple(viewMode, busy, status)
+    }
+
     val uiState: StateFlow<IslandsUiState> = combine(
         combinedIslands,
         expandedIslandIds,
         focusedIslandId,
-        statusMessage,
-    ) { islands, expanded, focused, status ->
+        viewPrefsState,
+    ) { islands, expanded, focused, (viewMode, busy, status) ->
         IslandsUiState(
             islands = islands,
             expandedIslandIds = expanded,
             focusedIslandId = focused,
+            viewMode = viewMode,
+            isBusy = busy,
             statusMessage = status,
         )
     }.stateIn(
@@ -107,12 +128,82 @@ class IslandsViewModel(
         focusedIslandId.value = islandId
     }
 
+    fun setViewMode(mode: String) {
+        viewModelScope.launch {
+            localSettings.setIslandsViewMode(mode)
+        }
+    }
+
     fun clearStatus() {
         statusMessage.value = null
     }
 
     fun postStatus(message: String) {
         statusMessage.value = message
+    }
+
+    fun buildAllIslandsExportFilename(): String =
+        "atoll-islands-${System.currentTimeMillis()}.json"
+
+    fun buildSingleIslandExportFilename(island: Island): String =
+        "atoll-island-${IslandsTransfer.slugifyIslandName(island.name)}.json"
+
+    fun exportAllIslandsToUri(context: Context, uri: Uri) {
+        exportIslandsInternal(context = context, uri = uri, islandId = null)
+    }
+
+    fun exportSingleIslandToUri(context: Context, islandId: String, uri: Uri) {
+        exportIslandsInternal(context = context, uri = uri, islandId = islandId)
+    }
+
+    private fun exportIslandsInternal(context: Context, uri: Uri, islandId: String?) {
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            isBusy.value = true
+            runCatching {
+                val payload = withContext(Dispatchers.IO) {
+                    val filePayload = maintenanceUseCases.exportIslandsJson(islandId = islandId)
+                    val stream = appContext.contentResolver.openOutputStream(uri)
+                        ?: throw IOException("Não foi possível abrir o destino selecionado.")
+                    stream.bufferedWriter(Charsets.UTF_8).use { writer ->
+                        writer.write(filePayload.content)
+                    }
+                    filePayload
+                }
+                payload
+            }.onSuccess { payload ->
+                statusMessage.value = if (islandId != null) {
+                    "Ilha exportada com sucesso (${payload.filename})."
+                } else {
+                    "Todas as ilhas exportadas (${payload.itemCount} itens)."
+                }
+            }.onFailure { err ->
+                statusMessage.value = err.message ?: "Não foi possível exportar as ilhas."
+            }
+            isBusy.value = false
+        }
+    }
+
+    fun importIslandsFromUri(context: Context, uri: Uri) {
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            isBusy.value = true
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val stream = appContext.contentResolver.openInputStream(uri)
+                        ?: throw IOException("Não foi possível ler o arquivo selecionado.")
+                    val jsonContent = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    maintenanceUseCases.importIslandsJson(jsonContent)
+                }
+            }.onSuccess { report ->
+                val skippedSuffix = if (report.skipped > 0) " (${report.skipped} ignorados)" else ""
+                statusMessage.value =
+                    "Importação concluída: ${report.islandsImported} ilhas e ${report.tabsImported} abas$skippedSuffix."
+            }.onFailure { err ->
+                statusMessage.value = err.message ?: "Não foi possível importar o arquivo JSON."
+            }
+            isBusy.value = false
+        }
     }
 
     fun createIsland(name: String, colorToken: String) {
@@ -224,6 +315,16 @@ class IslandsViewModel(
         reorderRelative(islandId, tabId, delta = 1)
     }
 
+    fun reorderTabs(islandId: String, orderedTabIds: List<String>) {
+        if (orderedTabIds.isEmpty()) return
+        viewModelScope.launch {
+            islandsUseCases.reorderIslandTabs(
+                islandId = islandId,
+                orderedTabIds = orderedTabIds,
+            )
+        }
+    }
+
     private fun reorderRelative(islandId: String, tabId: String, delta: Int) {
         val tabs = uiState.value.islands
             .firstOrNull { it.island.id == islandId }
@@ -237,12 +338,7 @@ class IslandsViewModel(
         val moved = reordered.removeAt(index)
         reordered.add(targetIndex, moved)
 
-        viewModelScope.launch {
-            islandsUseCases.reorderIslandTabs(
-                islandId = islandId,
-                orderedTabIds = reordered,
-            )
-        }
+        reorderTabs(islandId = islandId, orderedTabIds = reordered)
     }
 
     fun promoteIslandToFolder(
@@ -279,6 +375,7 @@ class IslandsViewModel(
                         localSettings = container.localSettings,
                         islandsUseCases = container.islandsUseCases,
                         bridgeUseCases = container.islandBookmarkBridgeUseCases,
+                        maintenanceUseCases = container.maintenanceUseCases,
                     ) as T
                 }
             }

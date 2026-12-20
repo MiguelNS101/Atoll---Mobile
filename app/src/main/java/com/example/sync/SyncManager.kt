@@ -401,6 +401,24 @@ class SyncManager(
         }.getOrNull()
     }
 
+    /**
+     * Prepares an outgoing local mutation record for real-time LAN WebSocket broadcast:
+     * - If E2EE is disabled, returns the record in plaintext.
+     * - If E2EE is enabled and unlocked in memory, encrypts the payload with AES-256-GCM.
+     * - If E2EE is enabled but locked, returns `null` so plaintext is never broadcast.
+     */
+    suspend fun encodeOutgoingRecord(record: SyncRecord): SyncRecord? {
+        if (!cachedSettings.e2eeEnabled) return record
+        val key = secretKeyRef.get() ?: return null
+        return runCatching {
+            val envelope = CryptoVault.encryptJsonPayload(record.payload, key)
+            record.copy(
+                encrypted = true,
+                payload = AtollJson.encodeToString(CryptoEnvelope.serializer(), envelope),
+            )
+        }.getOrNull()
+    }
+
     fun shutdown() {
         debounceJob?.cancel()
         unsubscribeRealtime?.invoke()

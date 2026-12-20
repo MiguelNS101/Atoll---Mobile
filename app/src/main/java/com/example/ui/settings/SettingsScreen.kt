@@ -55,6 +55,7 @@ import com.example.ui.LiveThemePreviewCard
 import com.example.ui.ThemeOptionCard
 import com.example.ui.theme.AtollThemePack
 import com.example.ui.theme.LocalAtollTokens
+import com.example.ui.update.GitHubUpdatesSettingsCard
 
 @Composable
 fun SettingsScreen(
@@ -66,6 +67,7 @@ fun SettingsScreen(
     val tokens = LocalAtollTokens.current
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
 
     // 4 strictly MIME-isolated SAF launchers (zero storage permissions needed)
     val exportHtmlLauncher = rememberLauncherForActivityResult(
@@ -363,7 +365,18 @@ fun SettingsScreen(
                 }
             }
 
-            // Card 5 — Dispositivo Local & Boas-vindas
+            // Card 5 — Atualizações (GitHub Releases)
+            item(key = "card_github_updates") {
+                GitHubUpdatesSettingsCard(
+                    updateState = updateState,
+                    onSaveRepo = viewModel::saveUpdateGithubRepo,
+                    onCheckNow = viewModel::checkForUpdatesNow,
+                    onDownloadAndInstall = { viewModel.downloadAndInstallUpdate(context) },
+                    onOpenUnknownSources = { viewModel.openUnknownSourcesSettings(context) },
+                )
+            }
+
+            // Card 6 — Dispositivo Local & Boas-vindas
             item(key = "card_sync_about") {
                 SettingsCardShell(
                     icon = Icons.Outlined.Info,

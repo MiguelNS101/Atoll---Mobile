@@ -7,8 +7,10 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.BuildConfig
 import com.example.core.generateUuidV7
 import com.example.ui.theme.ThemeRegistry
 import java.io.IOException
@@ -83,6 +85,27 @@ class LocalSettingsRepository(
         .map { prefs -> prefs[KEY_LAN_E2EE_META_JSON]?.takeIf { it.isNotBlank() } }
         .distinctUntilChanged()
 
+    val islandsViewMode: Flow<String> = safePreferences
+        .map { prefs ->
+            when (prefs[KEY_ISLANDS_VIEW_MODE]) {
+                ISLANDS_VIEW_GRID -> ISLANDS_VIEW_GRID
+                else -> ISLANDS_VIEW_LIST
+            }
+        }
+        .distinctUntilChanged()
+
+    val updateGithubRepo: Flow<String> = safePreferences
+        .map { prefs -> prefs[KEY_UPDATE_GITHUB_REPO]?.takeIf { it.isNotBlank() } ?: BuildConfig.GITHUB_REPO }
+        .distinctUntilChanged()
+
+    val lastUpdateCheckAt: Flow<Long> = safePreferences
+        .map { prefs -> prefs[KEY_LAST_UPDATE_CHECK_AT] ?: 0L }
+        .distinctUntilChanged()
+
+    val ignoredUpdateVersion: Flow<String> = safePreferences
+        .map { prefs -> prefs[KEY_IGNORED_UPDATE_VERSION]?.trim().orEmpty() }
+        .distinctUntilChanged()
+
     suspend fun setSelectedThemeId(themeId: String) {
         dataStore.edit { prefs ->
             prefs[KEY_SELECTED_THEME_ID] = themeId
@@ -130,6 +153,41 @@ class LocalSettingsRepository(
         }
     }
 
+    suspend fun setIslandsViewMode(mode: String) {
+        val safeMode = if (mode == ISLANDS_VIEW_GRID) ISLANDS_VIEW_GRID else ISLANDS_VIEW_LIST
+        dataStore.edit { prefs ->
+            prefs[KEY_ISLANDS_VIEW_MODE] = safeMode
+        }
+    }
+
+    suspend fun setUpdateGithubRepo(repo: String) {
+        val cleaned = repo.trim()
+        dataStore.edit { prefs ->
+            if (cleaned.isEmpty()) {
+                prefs.remove(KEY_UPDATE_GITHUB_REPO)
+            } else {
+                prefs[KEY_UPDATE_GITHUB_REPO] = cleaned
+            }
+        }
+    }
+
+    suspend fun setLastUpdateCheckAt(timestampMs: Long) {
+        dataStore.edit { prefs ->
+            prefs[KEY_LAST_UPDATE_CHECK_AT] = timestampMs.coerceAtLeast(0L)
+        }
+    }
+
+    suspend fun setIgnoredUpdateVersion(version: String) {
+        val cleaned = version.trim()
+        dataStore.edit { prefs ->
+            if (cleaned.isEmpty()) {
+                prefs.remove(KEY_IGNORED_UPDATE_VERSION)
+            } else {
+                prefs[KEY_IGNORED_UPDATE_VERSION] = cleaned
+            }
+        }
+    }
+
     suspend fun ensureDeviceId(): String = deviceIdMutex.withLock {
         val current = safePreferences.first()[KEY_DEVICE_ID]
         if (!current.isNullOrBlank()) {
@@ -151,6 +209,8 @@ class LocalSettingsRepository(
         const val DEFAULT_LAN_PORT = 8080
         const val MIN_LAN_PORT = 8080
         const val MAX_LAN_PORT = 8099
+        const val ISLANDS_VIEW_LIST = "list"
+        const val ISLANDS_VIEW_GRID = "grid"
 
         private val KEY_SELECTED_THEME_ID = stringPreferencesKey("selected_theme_id")
         private val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
@@ -159,6 +219,10 @@ class LocalSettingsRepository(
         private val KEY_LAN_PIN = stringPreferencesKey("lan_pin")
         private val KEY_LAN_PREFERRED_PORT = intPreferencesKey("lan_preferred_port")
         private val KEY_LAN_E2EE_META_JSON = stringPreferencesKey("lan_e2ee_meta_json")
+        private val KEY_ISLANDS_VIEW_MODE = stringPreferencesKey("islands_view_mode")
+        private val KEY_UPDATE_GITHUB_REPO = stringPreferencesKey("update_github_repo")
+        private val KEY_LAST_UPDATE_CHECK_AT = longPreferencesKey("last_update_check_at")
+        private val KEY_IGNORED_UPDATE_VERSION = stringPreferencesKey("ignored_update_version")
 
         fun create(context: Context): LocalSettingsRepository =
             LocalSettingsRepository(context.applicationContext.atollSettingsDataStore)

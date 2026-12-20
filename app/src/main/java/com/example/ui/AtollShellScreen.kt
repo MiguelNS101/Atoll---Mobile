@@ -130,6 +130,7 @@ fun AtollShellScreen(
     onCycleTheme: () -> Unit,
     onOpenGlobalSearch: () -> Unit = {},
     onTapSyncIndicator: () -> Unit = { onSelectTab(AtollTab.SETTINGS) },
+    topBanner: (@Composable () -> Unit)? = null,
     islandsContent: (@Composable (Modifier) -> Unit)? = null,
     libraryContent: (@Composable (Modifier) -> Unit)? = null,
     devicesContent: (@Composable (Modifier) -> Unit)? = null,
@@ -150,15 +151,18 @@ fun AtollShellScreen(
             contentColor = tokens.textPrimary,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
-                AtollTopHeader(
-                    selectedThemeId = selectedThemeId,
-                    lanServerState = lanServerState,
-                    syncState = syncState,
-                    onTapLanIndicator = { onSelectTab(AtollTab.DEVICES) },
-                    onTapSyncIndicator = onTapSyncIndicator,
-                    onOpenGlobalSearch = onOpenGlobalSearch,
-                    onCycleTheme = onCycleTheme,
-                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    AtollTopHeader(
+                        selectedThemeId = selectedThemeId,
+                        lanServerState = lanServerState,
+                        syncState = syncState,
+                        onTapLanIndicator = { onSelectTab(AtollTab.DEVICES) },
+                        onTapSyncIndicator = onTapSyncIndicator,
+                        onOpenGlobalSearch = onOpenGlobalSearch,
+                        onCycleTheme = onCycleTheme,
+                    )
+                    topBanner?.invoke()
+                }
             },
             bottomBar = {
                 if (!useNavigationRail) {

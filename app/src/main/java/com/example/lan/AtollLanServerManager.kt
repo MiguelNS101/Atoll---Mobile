@@ -2,8 +2,17 @@ package com.example.lan
 
 import android.content.Context
 import android.os.Build
+import com.example.core.AtollJson
+import com.example.core.Bookmark
+import com.example.core.Island
+import com.example.core.IslandTab
+import com.example.core.SyncEntityType
 import com.example.core.SyncRecord
+import com.example.core.SyncRecordEntityType
+import com.example.data.local.AtollDatabase
 import com.example.data.local.LocalSettingsRepository
+import com.example.data.local.toDomain
+import com.example.data.repository.OutboxEntityRef
 import com.example.ui.theme.AtollThemePack
 import com.example.ui.theme.ThemeRegistry
 import io.ktor.server.cio.CIO
@@ -34,6 +43,8 @@ class AtollLanServerManager(
     private val themeRegistry: ThemeRegistry,
     private val fileStorage: FileTransferStorage,
     private val syncBridge: LanSyncBridge,
+    private val database: AtollDatabase? = null,
+    private val recordEncoder: (suspend (SyncRecord) -> SyncRecord?)? = null,
 ) {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -198,6 +209,79 @@ class AtollLanServerManager(
     suspend fun broadcastDelta(records: List<SyncRecord>) {
         if (!_state.value.isRunning || records.isEmpty()) return
         wsHub.broadcastDelta(records)
+    }
+
+    /**
+     * Automatically builds `SyncRecord`s for local phone mutations (Share Targets, Islands,
+     * Bookmarks, Reorder, Deletes), encrypts via `recordEncoder` if E2EE is enabled/unlocked,
+     * and pushes them live to all WebSocket `/api/v2/ws` PC clients.
+     */
+    fun broadcastLocalMutations(refs: List<OutboxEntityRef>) {
+        if (!_state.value.isRunning || refs.isEmpty()) return
+        val db = database ?: return
+
+        scope.launch {
+            runCatching {
+                val uniqueRefs = LinkedHashSet(refs)
+                val records = mutableListOf<SyncRecord>()
+
+                for (ref in uniqueRefs) {
+                    val plainRecord = when (ref.entityType) {
+                        SyncEntityType.ISLAND -> {
+                            val entity = db.islandDao().getIslandById(ref.entityId) ?: continue
+                            val domain = entity.toDomain()
+                            SyncRecord(
+                                id = domain.id,
+                                entityType = SyncRecordEntityType.ISLAND,
+                                updatedAt = domain.updatedAt,
+                                deletedAt = domain.deletedAt,
+                                encrypted = false,
+                                payload = AtollJson.encodeToString(Island.serializer(), domain),
+                            )
+                        }
+
+                        SyncEntityType.ISLAND_TAB -> {
+                            val entity = db.islandDao().getTabById(ref.entityId) ?: continue
+                            val domain = entity.toDomain()
+                            SyncRecord(
+                                id = domain.id,
+                                entityType = SyncRecordEntityType.ISLAND_TAB,
+                                updatedAt = domain.updatedAt,
+                                deletedAt = domain.deletedAt,
+                                encrypted = false,
+                                payload = AtollJson.encodeToString(IslandTab.serializer(), domain),
+                            )
+                        }
+
+                        SyncEntityType.BOOKMARK -> {
+                            val entity = db.bookmarkDao().getById(ref.entityId) ?: continue
+                            val domain = entity.toDomain()
+                            SyncRecord(
+                                id = domain.id,
+                                entityType = SyncRecordEntityType.BOOKMARK,
+                                updatedAt = domain.updatedAt,
+                                deletedAt = domain.deletedAt,
+                                encrypted = false,
+                                payload = AtollJson.encodeToString(Bookmark.serializer(), domain),
+                            )
+                        }
+                    }
+
+                    val encoded = if (recordEncoder != null) {
+                        recordEncoder.invoke(plainRecord)
+                    } else {
+                        plainRecord
+                    }
+                    if (encoded != null) {
+                        records += encoded
+                    }
+                }
+
+                if (records.isNotEmpty() && _state.value.isRunning) {
+                    wsHub.broadcastDelta(records)
+                }
+            }
+        }
     }
 
     suspend fun notifyFilesChanged() {

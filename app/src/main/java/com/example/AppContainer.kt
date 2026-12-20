@@ -17,6 +17,7 @@ import com.example.lan.LanSyncBridge
 import com.example.sync.SyncConfigStorage
 import com.example.sync.SyncManager
 import com.example.ui.theme.ThemeRegistry
+import com.example.update.GitHubReleaseUpdater
 import com.example.widget.AtollWidgetProvider
 
 class AppContainer(context: Context) {
@@ -42,6 +43,7 @@ class AppContainer(context: Context) {
         OutboxRepository(
             database = database,
             onMutation = { AtollWidgetProvider.requestUpdate(appContext) },
+            onEntitiesMutated = { refs -> lanServerManager.broadcastLocalMutations(refs) },
         )
     }
 
@@ -81,6 +83,7 @@ class AppContainer(context: Context) {
         MaintenanceUseCases(
             database = database,
             rules = smartRules,
+            onEntitiesMutated = { refs -> outboxRepository.notifyMutatedEntities(refs) },
         )
     }
 
@@ -117,6 +120,12 @@ class AppContainer(context: Context) {
             themeRegistry = themeRegistry,
             fileStorage = fileTransferStorage,
             syncBridge = lanSyncBridge,
+            database = database,
+            recordEncoder = { record -> syncManager.encodeOutgoingRecord(record) },
         )
+    }
+
+    val gitHubReleaseUpdater: GitHubReleaseUpdater by lazy {
+        GitHubReleaseUpdater()
     }
 }

@@ -219,4 +219,59 @@
     <string name="widget_cd_search">Buscar no Atoll</string>
     <string name="widget_cd_add_bookmark">Adicionar favorito no Atoll</string>
     <string name="widget_cd_devices">Abrir Dispositivos e LAN no Atoll</string>
+
+    <!-- Quick Settings Tile -->
+    <string name="qs_tile_lan_label">Atoll Servidor</string>
+    <string name="qs_tile_lan_offline">Offline</string>
+    <string name="qs_tile_lan_starting">Iniciando…</string>
+
+    <!-- Devices Hero Phone-as-Server UX -->
+    <string name="devices_hero_title">Este celular é seu Servidor Atoll</string>
+    <string name="devices_hero_subtitle">Ative o servidor local e escaneie o QR Code (ou cole o link) na extensão do PC para usar este celular como banco principal em tempo real.</string>
+    <string name="devices_hero_status_online">ONLINE :%1$d • %2$d PCs conectados</string>
+    <string name="devices_hero_status_online_single">ONLINE :%1$d • 1 PC conectado</string>
+    <string name="devices_hero_start_button">Ligar Servidor</string>
+    <string name="devices_hero_stop_button">Desligar Servidor</string>
+    <string name="devices_hero_priority_label">Prioridade do QR / link</string>
+    <string name="devices_hero_priority_wifi">Wi-Fi Local</string>
+    <string name="devices_hero_priority_tailscale">Tailscale</string>
+    <string name="devices_hero_qr_cd">QR Code atoll://pair para parear o PC com este celular</string>
+    <string name="devices_hero_copy_pair_button">Copiar link de pareamento para o PC</string>
+    <string name="devices_hero_pair_copied_feedback">Link atoll://pair copiado! Cole na extensão do PC para conectar.</string>
+    <string name="devices_hero_fallback_included">Fallback automático incluído: %1$s</string>
+    <string name="devices_hero_pin_note">Se definir um PIN, digite-o no PC — ele nunca é enviado no QR Code.</string>
+    <string name="devices_secondary_cloud_title">Importar outro provedor (Cloud / QR)</string>
+    <string name="devices_secondary_cloud_subtitle">Opcional: escaneie ou cole um link atoll://pair de Supabase, Firebase, Gist ou outro servidor LAN.</string>
+
+    <!-- Islands Import/Export & List/Grid Mode -->
+    <string name="islands_view_list">Lista</string>
+    <string name="islands_view_grid">Grid</string>
+    <string name="islands_import_json_cd">Importar ilhas (.json)</string>
+    <string name="islands_export_all_cd">Exportar todas as ilhas (.json)</string>
+    <string name="islands_export_single_cd">Exportar ilha (.json)</string>
+    <string name="islands_drag_reorder_hint">Segure e arraste para reordenar</string>
+    <string name="islands_tab_more_actions_cd">Mais ações da aba</string>
+
+    <!-- GitHub Releases Auto-Updater -->
+    <string name="update_banner_title">Nova versão v%1$s disponível</string>
+    <string name="update_banner_action_update">Atualizar</string>
+    <string name="update_banner_action_later">Depois</string>
+    <string name="update_dialog_title">Atualização disponível (v%1$s)</string>
+    <string name="update_dialog_notes_heading">Novidades desta versão</string>
+    <string name="update_dialog_notes_empty">Nenhuma nota de lançamento informada nesta release.</string>
+    <string name="update_dialog_close">Fechar</string>
+    <string name="update_card_title">Atualizações (GitHub Releases)</string>
+    <string name="update_card_subtitle">Verifique novas versões do Atoll diretamente nas Releases do GitHub e instale o APK com um toque.</string>
+    <string name="update_card_current_version">Versão atual: v%1$s</string>
+    <string name="update_card_repo_label">Repositório GitHub (usuario/repo)</string>
+    <string name="update_card_repo_placeholder">SEU_USUARIO/atoll-android</string>
+    <string name="update_card_check_now">Verificar agora</string>
+    <string name="update_card_checking">Verificando…</string>
+    <string name="update_card_up_to_date">Você já está na versão mais recente (v%1$s).</string>
+    <string name="update_card_download_install">Baixar e instalar APK</string>
+    <string name="update_card_install_downloaded">Instalar APK baixado</string>
+    <string name="update_card_downloading">Baixando APK… %1$d%%</string>
+    <string name="update_card_downloading_indeterminate">Baixando APK…</string>
+    <string name="update_card_unknown_sources_hint">Permita a instalação de apps desconhecidos para o Atoll nas configurações do Android e volte para concluir a instalação.</string>
+    <string name="update_card_open_permission">Permitir instalação de APK</string>
 </resources>

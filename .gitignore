@@ -19,6 +19,7 @@ local.properties
 *.jks
 *.keystore
 debug.keystore
+keystore-secrets-LOCAL-ONLY.txt
 google-services.json
 release-assets/
 .android-preview/

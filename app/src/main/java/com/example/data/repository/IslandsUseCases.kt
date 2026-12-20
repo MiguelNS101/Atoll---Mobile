@@ -212,6 +212,7 @@ class IslandsUseCases(
         orderedTabIds: List<String>,
         nowMs: Long = System.currentTimeMillis(),
     ) {
+        val mutatedRefs = mutableListOf<OutboxEntityRef>()
         database.withTransaction {
             val activeTabs = islandDao.getActiveTabsByIsland(islandId)
             if (activeTabs.isEmpty()) return@withTransaction
@@ -240,6 +241,7 @@ class IslandsUseCases(
                         entityId = current.id,
                         updatedAt = nowMs,
                     )
+                    mutatedRefs += OutboxEntityRef(SyncEntityType.ISLAND_TAB, current.id)
                 }
             }
 
@@ -247,6 +249,9 @@ class IslandsUseCases(
                 islandDao.upsertTabs(changedTabs)
                 syncOutboxDao.upsertAll(outboxEntries)
             }
+        }
+        if (mutatedRefs.isNotEmpty()) {
+            outboxRepository.notifyMutatedEntities(mutatedRefs)
         }
     }
 }

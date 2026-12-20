@@ -58,6 +58,39 @@ class PairingUriCodecTest {
     }
 
     @Test
+    fun `lan driver supports optional Tailscale fallbackUrl while still rejecting pin`() {
+        val payload = PairingPayload(
+            v = 2,
+            driver = PairingDriver.LAN,
+            config = mapOf(
+                "baseUrl" to "http://192.168.1.42:8080",
+                "fallbackUrl" to "http://100.88.12.5:8080",
+            ),
+        )
+
+        val encoded = PairingUriCodec.encodePairingUri(payload)
+        assertTrue(encoded.startsWith("atoll://pair?v=2&d=lan&cfg="))
+
+        val decoded = PairingUriCodec.decodePairingUri(encoded)
+        assertEquals(payload, decoded)
+        assertEquals("http://192.168.1.42:8080", decoded.config["baseUrl"])
+        assertEquals("http://100.88.12.5:8080", decoded.config["fallbackUrl"])
+
+        val payloadWithPin = PairingPayload(
+            v = 2,
+            driver = PairingDriver.LAN,
+            config = mapOf(
+                "baseUrl" to "http://192.168.1.42:8080",
+                "fallbackUrl" to "http://100.88.12.5:8080",
+                "pin" to "123456",
+            ),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            PairingUriCodec.encodePairingUri(payloadWithPin)
+        }
+    }
+
+    @Test
     fun `rejects forbidden secret keys during encode and decode`() {
         val forbiddenKeys = listOf(
             "passphrase",

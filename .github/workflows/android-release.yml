@@ -86,6 +86,7 @@ jobs:
             NEXT_TAG="v${MAJOR}.${MINOR}.${PATCH}"
           fi
           echo "tag=${NEXT_TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${NEXT_TAG#v}" >> "$GITHUB_OUTPUT"
           echo "Resolved release tag: ${NEXT_TAG}"
 
       - name: Prepare debug keystore
@@ -108,9 +109,11 @@ jobs:
           fi
 
       - name: Run unit & Robolectric tests and assemble Debug APK
+        env:
+          ATOLL_VERSION: ${{ steps.semver.outputs.version }}
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:testDebugUnitTest :app:assembleDebug
+          ATOLL_VERSION="$ATOLL_VERSION" ./gradlew :app:testDebugUnitTest :app:assembleDebug
 
       - name: Prepare debug release artifact
         shell: bash
@@ -130,25 +133,37 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           RELEASE_TAG: ${{ steps.semver.outputs.tag }}
+          ATOLL_VERSION: ${{ steps.semver.outputs.version }}
         shell: bash
         run: |
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
             echo "Keystore secrets not configured; skipping signed Release APK."
             exit 0
           fi
-          trap 'rm -f release-upload.keystore' EXIT
-          echo "$KEYSTORE_BASE64" | base64 --decode > release-upload.keystore
-          KEYSTORE_PATH="$(pwd)/release-upload.keystore" \
+          KEYSTORE_DEST="${RUNNER_TEMP}/atoll-release.jks"
+          trap 'rm -f "$KEYSTORE_DEST"' EXIT
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_DEST"
+          ATOLL_VERSION="$ATOLL_VERSION" \
+          KEYSTORE_FILE="$KEYSTORE_DEST" \
+          KEYSTORE_PATH="$KEYSTORE_DEST" \
+          KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD" \
           STORE_PASSWORD="$KEYSTORE_PASSWORD" \
+          KEY_ALIAS="$KEY_ALIAS" \
           KEY_PASSWORD="$KEY_PASSWORD" \
           ./gradlew :app:assembleRelease \
-            -Pandroid.injected.signing.store.file="$(pwd)/release-upload.keystore" \
+            -Pandroid.injected.signing.store.file="$KEYSTORE_DEST" \
             -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
             -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
             -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
-          RELEASE_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          if [ -n "$RELEASE_APK" ]; then
+          RELEASE_APK="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$RELEASE_APK" ]; then
+            RELEASE_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          fi
+          if [ -n "$RELEASE_APK" ] && [ -f "$RELEASE_APK" ]; then
             cp "$RELEASE_APK" "release-assets/Atoll-android-${RELEASE_TAG}-release.apk"
+          else
+            echo "Release APK not found!" >&2
+            exit 1
           fi
 
       - name: Upload APK artifacts (30 days)

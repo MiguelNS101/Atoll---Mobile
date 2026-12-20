@@ -8,7 +8,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +33,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
@@ -68,6 +72,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -76,14 +82,18 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.core.PairingDriver
+import com.example.core.PairingPayload
 import com.example.lan.LanServerForegroundService
 import com.example.lan.LanServerState
 import com.example.lan.TransferFileMeta
+import com.example.sync.PairingUriCodec
 import com.example.sync.SyncManager
 import com.example.ui.theme.LocalAtollTokens
 import java.util.Locale
@@ -107,6 +117,9 @@ fun DevicesScreen(
     var pendingDeleteFileName by remember { mutableStateOf<String?>(null) }
     var showQrScanner by remember { mutableStateOf(false) }
     var manualPairUri by rememberSaveable { mutableStateOf("") }
+    var preferTailscale by rememberSaveable { mutableStateOf(false) }
+    var showPinSection by rememberSaveable { mutableStateOf(false) }
+    var showCloudPairing by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.savedPin) {
         if (!initializedPin) {
@@ -123,7 +136,6 @@ fun DevicesScreen(
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { _ ->
-        // Even if the user denies POST_NOTIFICATIONS, ForegroundService still runs cleanly
         LanServerForegroundService.start(context)
     }
 
@@ -161,10 +173,18 @@ fun DevicesScreen(
         }
     }
 
-    val copyUrl: (String) -> Unit = { url ->
+    val copyToClipboard: (label: String, text: String, feedback: String) -> Unit = { label, text, feedback ->
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        clipboard?.setPrimaryClip(ClipData.newPlainText("Atoll LAN URL", url))
-        viewModel.showFeedback(context.getString(R.string.devices_url_copied_feedback, url))
+        clipboard?.setPrimaryClip(ClipData.newPlainText(label, text))
+        viewModel.showFeedback(feedback)
+    }
+
+    val copyUrl: (String) -> Unit = { url ->
+        copyToClipboard(
+            "Atoll LAN URL",
+            url,
+            context.getString(R.string.devices_url_copied_feedback, url),
+        )
     }
 
     Box(
@@ -203,15 +223,26 @@ fun DevicesScreen(
                 }
             }
 
-            // Card 1: LAN & Tailscale Server
-            item(key = "devices_lan_server_card") {
-                LanServerControlCard(
+            // Card 1: HERO — "Este celular é seu Servidor Atoll"
+            item(key = "devices_hero_server_card") {
+                PhoneHeroServerCard(
                     serverState = state.serverState,
+                    preferTailscale = preferTailscale,
+                    onSelectPreferTailscale = { preferTailscale = it },
+                    showPinSection = showPinSection,
+                    onTogglePinSection = { showPinSection = !showPinSection },
                     pinDraft = pinDraft,
                     onPinDraftChange = { pinDraft = it },
                     onStartServer = handleStartServer,
                     onStopServer = { LanServerForegroundService.stop(context) },
                     onRefreshAddresses = viewModel::refreshAddresses,
+                    onCopyPairingUri = { pairingUri ->
+                        copyToClipboard(
+                            "Atoll PC Pairing Link",
+                            pairingUri,
+                            context.getString(R.string.devices_hero_pair_copied_feedback),
+                        )
+                    },
                     onCopyUrl = copyUrl,
                     onApplyPin = { viewModel.applyPin(pinDraft) },
                     onRemovePin = {
@@ -243,14 +274,16 @@ fun DevicesScreen(
                 )
             }
 
-            // Card 3: QR Code & atoll://pair Pairing
+            // Card 3: Secondary Collapsible — Import Cloud / External Provider via QR or URI
             item(key = "devices_qr_pairing_card") {
-                QrPairingCard(
+                SecondaryCloudPairingCard(
+                    expanded = showCloudPairing,
+                    onToggleExpanded = { showCloudPairing = !showCloudPairing },
                     manualUri = manualPairUri,
                     onManualUriChange = { manualPairUri = it },
                     onOpenScanner = { showQrScanner = true },
                     onImportUri = { rawUri ->
-                        val mgr = syncManager ?: return@QrPairingCard
+                        val mgr = syncManager ?: return@SecondaryCloudPairingCard
                         scope.launch {
                             val result = mgr.applyPairingUri(rawUri)
                             result.onSuccess { payload ->
@@ -270,14 +303,15 @@ fun DevicesScreen(
                         }
                     },
                     onCopyMyUri = {
-                        val mgr = syncManager ?: return@QrPairingCard
+                        val mgr = syncManager ?: return@SecondaryCloudPairingCard
                         scope.launch {
                             val uri = mgr.getPairingUri()
                             if (uri != null) {
-                                val clipboard =
-                                    context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                clipboard?.setPrimaryClip(ClipData.newPlainText("Atoll Pairing URI", uri))
-                                viewModel.showFeedback(context.getString(R.string.devices_qr_copied_feedback))
+                                copyToClipboard(
+                                    "Atoll Pairing URI",
+                                    uri,
+                                    context.getString(R.string.devices_qr_copied_feedback),
+                                )
                             } else {
                                 viewModel.showFeedback(
                                     context.getString(R.string.devices_qr_not_configured_feedback),
@@ -367,14 +401,69 @@ private fun DevicesFeedbackBanner(
     }
 }
 
-@Composable
-private fun LanServerControlCard(
+private data class ResolvedLanPairingTarget(
+    val primaryUrl: String,
+    val fallbackUrl: String?,
+    val pairingUri: String,
+)
+
+private fun resolveLanPairingTarget(
     serverState: LanServerState,
+    preferTailscale: Boolean,
+): ResolvedLanPairingTarget? {
+    if (!serverState.isRunning) return null
+    val wifiUrl = serverState.localUrls.firstOrNull()
+    val tailscaleUrl = serverState.tailscaleUrls.firstOrNull()
+
+    val primary = if (preferTailscale) {
+        tailscaleUrl ?: wifiUrl
+    } else {
+        wifiUrl ?: tailscaleUrl
+    } ?: return null
+
+    val fallback = if (preferTailscale) {
+        wifiUrl?.takeIf { it != primary }
+    } else {
+        tailscaleUrl?.takeIf { it != primary }
+    }
+
+    val config = LinkedHashMap<String, String>().apply {
+        put("baseUrl", primary)
+        if (!fallback.isNullOrBlank()) {
+            put("fallbackUrl", fallback)
+        }
+    }
+
+    val uri = runCatching {
+        PairingUriCodec.encodePairingUri(
+            PairingPayload(
+                v = PairingUriCodec.PAIRING_VERSION,
+                driver = PairingDriver.LAN,
+                config = config,
+            ),
+        )
+    }.getOrNull() ?: return null
+
+    return ResolvedLanPairingTarget(
+        primaryUrl = primary,
+        fallbackUrl = fallback,
+        pairingUri = uri,
+    )
+}
+
+@Composable
+private fun PhoneHeroServerCard(
+    serverState: LanServerState,
+    preferTailscale: Boolean,
+    onSelectPreferTailscale: (Boolean) -> Unit,
+    showPinSection: Boolean,
+    onTogglePinSection: () -> Unit,
     pinDraft: String,
     onPinDraftChange: (String) -> Unit,
     onStartServer: () -> Unit,
     onStopServer: () -> Unit,
     onRefreshAddresses: () -> Unit,
+    onCopyPairingUri: (String) -> Unit,
     onCopyUrl: (String) -> Unit,
     onApplyPin: () -> Unit,
     onRemovePin: () -> Unit,
@@ -383,6 +472,31 @@ private fun LanServerControlCard(
     val onlineColor = tokens.islandColor("green")
     val statusColor = if (serverState.isRunning) onlineColor else tokens.textMuted
 
+    val pairingTarget = remember(
+        serverState.isRunning,
+        serverState.localUrls,
+        serverState.tailscaleUrls,
+        preferTailscale,
+    ) {
+        resolveLanPairingTarget(serverState, preferTailscale)
+    }
+
+    val qrFgArgb = tokens.primary.toArgb()
+    val qrBgArgb = tokens.bg.toArgb()
+    val qrBitmap = remember(pairingTarget?.pairingUri, qrFgArgb, qrBgArgb) {
+        pairingTarget?.pairingUri?.let { uri ->
+            QrBitmapGenerator.generateQrBitmap(
+                content = uri,
+                sizePx = 512,
+                foregroundArgb = qrFgArgb,
+                backgroundArgb = qrBgArgb,
+            )
+        }
+    }
+
+    val hasWifi = serverState.localUrls.isNotEmpty()
+    val hasTailscale = serverState.tailscaleUrls.isNotEmpty()
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -390,8 +504,12 @@ private fun LanServerControlCard(
         shape = tokens.cardShape,
         color = tokens.surface,
         border = BorderStroke(
-            tokens.borderWidth,
-            if (serverState.isRunning) tokens.borderFocus else tokens.border,
+            width = if (serverState.isRunning) {
+                (tokens.borderWidth.value.coerceAtLeast(1f) + 0.5f).dp
+            } else {
+                tokens.borderWidth
+            },
+            color = if (serverState.isRunning) tokens.borderFocus else tokens.border,
         ),
         shadowElevation = if (tokens.surfaceStyle == "elevated") tokens.elevation else 0.dp,
     ) {
@@ -401,7 +519,7 @@ private fun LanServerControlCard(
                 .padding(tokens.cardPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Card Header
+            // Hero Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -412,17 +530,60 @@ private fun LanServerControlCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f),
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Router,
-                        contentDescription = null,
-                        tint = tokens.primary,
-                        modifier = Modifier.size(22.dp),
-                    )
-                    Text(
-                        text = tokens.formatLabel(stringResource(R.string.devices_server_title)),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = tokens.textPrimary,
-                    )
+                    Surface(
+                        shape = tokens.buttonShape,
+                        color = tokens.surfaceElevated,
+                        border = BorderStroke(tokens.borderWidth, statusColor),
+                    ) {
+                        Box(
+                            modifier = Modifier.size(38.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Router,
+                                contentDescription = null,
+                                tint = if (serverState.isRunning) onlineColor else tokens.primary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = tokens.formatLabel(stringResource(R.string.devices_hero_title)),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = tokens.textPrimary,
+                        )
+                        val liveStatusLabel = if (serverState.isRunning && serverState.port != null) {
+                            if (serverState.connectedClients == 1) {
+                                stringResource(R.string.devices_hero_status_online_single, serverState.port)
+                            } else {
+                                stringResource(
+                                    R.string.devices_hero_status_online,
+                                    serverState.port,
+                                    serverState.connectedClients,
+                                )
+                            }
+                        } else {
+                            stringResource(R.string.devices_status_offline)
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.testTag("devices_server_status_badge"),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(statusColor),
+                            )
+                            Text(
+                                text = tokens.formatLabel(liveStatusLabel),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = statusColor,
+                            )
+                        }
+                    }
                 }
 
                 IconButton(
@@ -441,86 +602,17 @@ private fun LanServerControlCard(
             }
 
             Text(
-                text = stringResource(R.string.devices_server_subtitle),
+                text = stringResource(R.string.devices_hero_subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = tokens.textMuted,
             )
 
-            // Status Badges Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Surface(
-                    modifier = Modifier.testTag("devices_server_status_badge"),
-                    shape = tokens.chipShape,
-                    color = tokens.surfaceElevated,
-                    border = BorderStroke(tokens.borderWidth, statusColor),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(statusColor),
-                        )
-                        Text(
-                            text = if (serverState.isRunning) {
-                                stringResource(R.string.devices_status_online)
-                            } else {
-                                stringResource(R.string.devices_status_offline)
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = statusColor,
-                        )
-                    }
-                }
-
-                if (serverState.isRunning && serverState.port != null) {
-                    Surface(
-                        shape = tokens.chipShape,
-                        color = tokens.surfaceElevated,
-                        border = BorderStroke(tokens.borderWidth, tokens.border),
-                    ) {
-                        Text(
-                            text = tokens.formatLabel(
-                                stringResource(R.string.devices_port_badge, serverState.port),
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = tokens.textPrimary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
-
-                    Surface(
-                        shape = tokens.chipShape,
-                        color = tokens.surfaceElevated,
-                        border = BorderStroke(tokens.borderWidth, tokens.border),
-                    ) {
-                        Text(
-                            text = stringResource(
-                                R.string.devices_clients_badge,
-                                serverState.connectedClients,
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = tokens.textMuted,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
-                }
-            }
-
-            // Primary Start / Stop CTA
+            // Primary Big Start / Stop CTA
             Button(
                 onClick = if (serverState.isRunning) onStopServer else onStartServer,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = 52.dp)
                     .testTag("devices_server_toggle_button"),
                 shape = tokens.buttonShape,
                 colors = ButtonDefaults.buttonColors(
@@ -531,59 +623,181 @@ private fun LanServerControlCard(
                 Icon(
                     imageVector = if (serverState.isRunning) Icons.Filled.Stop else Icons.Filled.PlayArrow,
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(22.dp),
                 )
                 Spacer(modifier = Modifier.size(8.dp))
                 Text(
                     text = tokens.formatLabel(
                         if (serverState.isRunning) {
-                            stringResource(R.string.devices_stop_server_button)
+                            stringResource(R.string.devices_hero_stop_button)
                         } else {
-                            stringResource(R.string.devices_start_server_button)
+                            stringResource(R.string.devices_hero_start_button)
                         },
                     ),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
 
-            // Copyable Access URLs (when online)
+            // Live Pairing QR + Priority Selector + Copy Link when ONLINE
             if (serverState.isRunning) {
                 HorizontalDivider(thickness = tokens.borderWidth, color = tokens.border)
 
-                val wifiUrls = serverState.localUrls
-                val tailscaleUrls = serverState.tailscaleUrls
-
-                if (wifiUrls.isEmpty() && tailscaleUrls.isEmpty()) {
+                if (pairingTarget == null) {
                     Text(
                         text = stringResource(R.string.devices_urls_none_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = tokens.textMuted,
                     )
                 } else {
-                    if (wifiUrls.isNotEmpty()) {
+                    // Priority toggle chips (Wi-Fi Local vs Tailscale)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = tokens.formatLabel(stringResource(R.string.devices_hero_priority_label)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = tokens.textMuted,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            val wifiActive = !preferTailscale || !hasTailscale
+                            val tailscaleActive = preferTailscale && hasTailscale || (!hasWifi && hasTailscale)
+
+                            NetworkPriorityChip(
+                                label = stringResource(R.string.devices_hero_priority_wifi),
+                                icon = Icons.Filled.Wifi,
+                                selected = wifiActive,
+                                enabled = hasWifi,
+                                onClick = { onSelectPreferTailscale(false) },
+                                testTag = "devices_priority_wifi_chip",
+                                modifier = Modifier.weight(1f),
+                            )
+                            NetworkPriorityChip(
+                                label = stringResource(R.string.devices_hero_priority_tailscale),
+                                icon = Icons.Filled.VpnLock,
+                                selected = tailscaleActive,
+                                enabled = hasTailscale,
+                                onClick = { onSelectPreferTailscale(true) },
+                                testTag = "devices_priority_tailscale_chip",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+
+                    // Themed QR Code Surface
+                    if (qrBitmap != null) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("devices_hero_qr_card"),
+                            shape = tokens.cardShape,
+                            color = tokens.surfaceElevated,
+                            border = BorderStroke(tokens.borderWidth, tokens.borderFocus),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Surface(
+                                    shape = tokens.buttonShape,
+                                    color = tokens.bg,
+                                    border = BorderStroke(tokens.borderWidth, tokens.border),
+                                ) {
+                                    Image(
+                                        bitmap = qrBitmap,
+                                        contentDescription = stringResource(R.string.devices_hero_qr_cd),
+                                        filterQuality = FilterQuality.None,
+                                        modifier = Modifier
+                                            .padding(10.dp)
+                                            .size(196.dp)
+                                            .testTag("devices_hero_qr_image"),
+                                    )
+                                }
+
+                                Text(
+                                    text = pairingTarget.primaryUrl,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = tokens.primary,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+
+                                pairingTarget.fallbackUrl?.let { fb ->
+                                    Text(
+                                        text = stringResource(R.string.devices_hero_fallback_included, fb),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = tokens.textMuted,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Primary Copy Pairing URI for PC button
+                    Button(
+                        onClick = { onCopyPairingUri(pairingTarget.pairingUri) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("devices_hero_copy_pair_button"),
+                        shape = tokens.buttonShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = tokens.secondary,
+                            contentColor = tokens.onPrimary,
+                        ),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ContentCopy,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.size(8.dp))
+                        Text(
+                            text = tokens.formatLabel(stringResource(R.string.devices_hero_copy_pair_button)),
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    // Direct browser URLs
+                    if (hasWifi) {
                         AddressGroupSection(
                             label = stringResource(R.string.devices_urls_wifi_label),
                             icon = Icons.Filled.Wifi,
-                            urls = wifiUrls,
+                            urls = serverState.localUrls,
                             onCopyUrl = onCopyUrl,
                         )
                     }
-                    if (tailscaleUrls.isNotEmpty()) {
+                    if (hasTailscale) {
                         AddressGroupSection(
                             label = stringResource(R.string.devices_urls_tailscale_label),
                             icon = Icons.Filled.VpnLock,
-                            urls = tailscaleUrls,
+                            urls = serverState.tailscaleUrls,
                             onCopyUrl = onCopyUrl,
                         )
                     }
                 }
             }
 
-            // Optional PIN Section
+            // Discreet Optional PIN Section (collapsible, instant apply)
             HorizontalDivider(thickness = tokens.borderWidth, color = tokens.border)
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(tokens.buttonShape)
+                    .clickable(role = Role.Button, onClick = onTogglePinSection)
+                    .padding(horizontal = 4.dp, vertical = 6.dp)
+                    .testTag("devices_pin_toggle_row"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -604,101 +818,182 @@ private fun LanServerControlCard(
                     )
                 }
 
-                Surface(
-                    shape = tokens.chipShape,
-                    color = tokens.surfaceElevated,
-                    border = BorderStroke(
-                        tokens.borderWidth,
-                        if (serverState.pinEnabled) tokens.primary else tokens.border,
-                    ),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(
-                        text = tokens.formatLabel(
-                            if (serverState.pinEnabled) {
-                                stringResource(R.string.devices_pin_active_badge)
-                            } else {
-                                stringResource(R.string.devices_pin_open_badge)
-                            },
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (serverState.pinEnabled) tokens.primary else tokens.textMuted,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                    )
-                }
-            }
-
-            OutlinedTextField(
-                value = pinDraft,
-                onValueChange = { next ->
-                    if (next.length <= 32) {
-                        onPinDraftChange(next)
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("devices_pin_input"),
-                singleLine = true,
-                shape = tokens.inputShape,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                placeholder = {
-                    Text(
-                        text = stringResource(R.string.devices_pin_placeholder),
-                        color = tokens.textMuted,
-                    )
-                },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = tokens.borderFocus,
-                    unfocusedBorderColor = tokens.border,
-                    focusedTextColor = tokens.textPrimary,
-                    unfocusedTextColor = tokens.textPrimary,
-                    cursorColor = tokens.primary,
-                    focusedContainerColor = tokens.bg,
-                    unfocusedContainerColor = tokens.bg,
-                ),
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Button(
-                    onClick = onApplyPin,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("devices_apply_pin_button"),
-                    shape = tokens.buttonShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = tokens.primary,
-                        contentColor = tokens.onPrimary,
-                    ),
-                ) {
-                    Text(
-                        text = tokens.formatLabel(stringResource(R.string.devices_pin_apply_button)),
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
-
-                if (serverState.pinEnabled || pinDraft.isNotBlank()) {
-                    OutlinedButton(
-                        onClick = onRemovePin,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("devices_remove_pin_button"),
-                        shape = tokens.buttonShape,
-                        border = BorderStroke(tokens.borderWidth, tokens.border),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = tokens.textPrimary,
+                    Surface(
+                        shape = tokens.chipShape,
+                        color = tokens.surfaceElevated,
+                        border = BorderStroke(
+                            tokens.borderWidth,
+                            if (serverState.pinEnabled) tokens.primary else tokens.border,
                         ),
                     ) {
                         Text(
-                            text = tokens.formatLabel(stringResource(R.string.devices_pin_remove_button)),
-                            style = MaterialTheme.typography.labelMedium,
+                            text = tokens.formatLabel(
+                                if (serverState.pinEnabled) {
+                                    stringResource(R.string.devices_pin_active_badge)
+                                } else {
+                                    stringResource(R.string.devices_pin_open_badge)
+                                },
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (serverState.pinEnabled) tokens.primary else tokens.textMuted,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                         )
+                    }
+                    Icon(
+                        imageVector = if (showPinSection) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = null,
+                        tint = tokens.textMuted,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+
+            AnimatedVisibility(visible = showPinSection) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = stringResource(R.string.devices_hero_pin_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.textMuted,
+                    )
+
+                    OutlinedTextField(
+                        value = pinDraft,
+                        onValueChange = { next ->
+                            if (next.length <= 32) {
+                                onPinDraftChange(next)
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("devices_pin_input"),
+                        singleLine = true,
+                        shape = tokens.inputShape,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        placeholder = {
+                            Text(
+                                text = stringResource(R.string.devices_pin_placeholder),
+                                color = tokens.textMuted,
+                            )
+                        },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = tokens.borderFocus,
+                            unfocusedBorderColor = tokens.border,
+                            focusedTextColor = tokens.textPrimary,
+                            unfocusedTextColor = tokens.textPrimary,
+                            cursorColor = tokens.primary,
+                            focusedContainerColor = tokens.bg,
+                            unfocusedContainerColor = tokens.bg,
+                        ),
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(
+                            onClick = onApplyPin,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("devices_apply_pin_button"),
+                            shape = tokens.buttonShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = tokens.primary,
+                                contentColor = tokens.onPrimary,
+                            ),
+                        ) {
+                            Text(
+                                text = tokens.formatLabel(stringResource(R.string.devices_pin_apply_button)),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+
+                        if (serverState.pinEnabled || pinDraft.isNotBlank()) {
+                            OutlinedButton(
+                                onClick = onRemovePin,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("devices_remove_pin_button"),
+                                shape = tokens.buttonShape,
+                                border = BorderStroke(tokens.borderWidth, tokens.border),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = tokens.textPrimary,
+                                ),
+                            ) {
+                                Text(
+                                    text = tokens.formatLabel(stringResource(R.string.devices_pin_remove_button)),
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun NetworkPriorityChip(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = LocalAtollTokens.current
+    val containerColor = when {
+        !enabled -> tokens.bg
+        selected -> tokens.primary
+        else -> tokens.surfaceElevated
+    }
+    val contentColor = when {
+        !enabled -> tokens.textMuted
+        selected -> tokens.onPrimary
+        else -> tokens.textPrimary
+    }
+
+    Surface(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .testTag(testTag)
+            .clip(tokens.chipShape)
+            .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick),
+        shape = tokens.chipShape,
+        color = containerColor,
+        border = BorderStroke(
+            tokens.borderWidth,
+            if (selected && enabled) tokens.primary else tokens.border,
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(modifier = Modifier.size(6.dp))
+            Text(
+                text = tokens.formatLabel(label),
+                style = MaterialTheme.typography.labelMedium,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -1000,7 +1295,9 @@ private fun FileTransferHubCard(
 }
 
 @Composable
-private fun QrPairingCard(
+private fun SecondaryCloudPairingCard(
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
     manualUri: String,
     onManualUriChange: (String) -> Unit,
     onOpenScanner: () -> Unit,
@@ -1026,147 +1323,174 @@ private fun QrPairingCard(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.QrCode2,
-                    contentDescription = null,
-                    tint = tokens.secondary,
-                    modifier = Modifier.size(22.dp),
-                )
-                Text(
-                    text = tokens.formatLabel(stringResource(R.string.devices_qr_title)),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = tokens.textPrimary,
-                )
-            }
-
-            Text(
-                text = stringResource(R.string.devices_qr_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = tokens.textMuted,
-            )
-
-            Button(
-                onClick = onOpenScanner,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .testTag("devices_scan_qr_button"),
-                shape = tokens.buttonShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = tokens.primary,
-                    contentColor = tokens.onPrimary,
-                ),
+                    .clip(tokens.buttonShape)
+                    .clickable(role = Role.Button, onClick = onToggleExpanded)
+                    .testTag("devices_secondary_cloud_toggle"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Icon(
-                    imageVector = Icons.Filled.QrCodeScanner,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.size(8.dp))
-                Text(
-                    text = tokens.formatLabel(stringResource(R.string.devices_qr_scan_button)),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-
-            OutlinedTextField(
-                value = manualUri,
-                onValueChange = onManualUriChange,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("devices_pair_uri_input"),
-                singleLine = true,
-                shape = tokens.inputShape,
-                placeholder = {
-                    Text(
-                        text = stringResource(R.string.devices_qr_paste_label),
-                        color = tokens.textMuted,
-                    )
-                },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = tokens.borderFocus,
-                    unfocusedBorderColor = tokens.border,
-                    focusedTextColor = tokens.textPrimary,
-                    unfocusedTextColor = tokens.textPrimary,
-                    cursorColor = tokens.primary,
-                    focusedContainerColor = tokens.bg,
-                    unfocusedContainerColor = tokens.bg,
-                ),
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Button(
-                    onClick = { onImportUri(manualUri) },
-                    enabled = manualUri.isNotBlank(),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("devices_import_pair_uri_button"),
-                    shape = tokens.buttonShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = tokens.secondary,
-                        contentColor = tokens.onPrimary,
-                    ),
-                ) {
-                    Text(
-                        text = tokens.formatLabel(stringResource(R.string.devices_qr_import_button)),
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = onCopyMyUri,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("devices_copy_pair_uri_button"),
-                    shape = tokens.buttonShape,
-                    border = BorderStroke(tokens.borderWidth, tokens.border),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f),
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.ContentCopy,
+                        imageVector = Icons.Filled.QrCode2,
                         contentDescription = null,
-                        tint = tokens.primary,
-                        modifier = Modifier.size(16.dp),
+                        tint = tokens.secondary,
+                        modifier = Modifier.size(22.dp),
                     )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text(
-                        text = tokens.formatLabel(stringResource(R.string.devices_qr_copy_mine_button)),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = tokens.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = tokens.formatLabel(stringResource(R.string.devices_secondary_cloud_title)),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = tokens.textPrimary,
+                        )
+                        Text(
+                            text = stringResource(R.string.devices_secondary_cloud_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = tokens.textMuted,
+                            maxLines = if (expanded) 4 else 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
+                Icon(
+                    imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    contentDescription = null,
+                    tint = tokens.textMuted,
+                    modifier = Modifier.size(22.dp),
+                )
             }
 
-            OutlinedButton(
-                onClick = onOpenSyncSettings,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .testTag("devices_open_sync_settings_button"),
-                shape = tokens.buttonShape,
-                border = BorderStroke(tokens.borderWidth, tokens.border),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Tune,
-                    contentDescription = null,
-                    tint = tokens.tertiary,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.size(6.dp))
-                Text(
-                    text = tokens.formatLabel(stringResource(R.string.devices_qr_open_settings_button)),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = tokens.textPrimary,
-                )
+            AnimatedVisibility(visible = expanded) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HorizontalDivider(thickness = tokens.borderWidth, color = tokens.border)
+
+                    Button(
+                        onClick = onOpenScanner,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("devices_scan_qr_button"),
+                        shape = tokens.buttonShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = tokens.primary,
+                            contentColor = tokens.onPrimary,
+                        ),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.QrCodeScanner,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.size(8.dp))
+                        Text(
+                            text = tokens.formatLabel(stringResource(R.string.devices_qr_scan_button)),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = manualUri,
+                        onValueChange = onManualUriChange,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("devices_pair_uri_input"),
+                        singleLine = true,
+                        shape = tokens.inputShape,
+                        placeholder = {
+                            Text(
+                                text = stringResource(R.string.devices_qr_paste_label),
+                                color = tokens.textMuted,
+                            )
+                        },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = tokens.borderFocus,
+                            unfocusedBorderColor = tokens.border,
+                            focusedTextColor = tokens.textPrimary,
+                            unfocusedTextColor = tokens.textPrimary,
+                            cursorColor = tokens.primary,
+                            focusedContainerColor = tokens.bg,
+                            unfocusedContainerColor = tokens.bg,
+                        ),
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(
+                            onClick = { onImportUri(manualUri) },
+                            enabled = manualUri.isNotBlank(),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("devices_import_pair_uri_button"),
+                            shape = tokens.buttonShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = tokens.secondary,
+                                contentColor = tokens.onPrimary,
+                            ),
+                        ) {
+                            Text(
+                                text = tokens.formatLabel(stringResource(R.string.devices_qr_import_button)),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = onCopyMyUri,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("devices_copy_pair_uri_button"),
+                            shape = tokens.buttonShape,
+                            border = BorderStroke(tokens.borderWidth, tokens.border),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.ContentCopy,
+                                contentDescription = null,
+                                tint = tokens.primary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.size(6.dp))
+                            Text(
+                                text = tokens.formatLabel(stringResource(R.string.devices_qr_copy_mine_button)),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = tokens.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = onOpenSyncSettings,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("devices_open_sync_settings_button"),
+                        shape = tokens.buttonShape,
+                        border = BorderStroke(tokens.borderWidth, tokens.border),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Tune,
+                            contentDescription = null,
+                            tint = tokens.tertiary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(
+                            text = tokens.formatLabel(stringResource(R.string.devices_qr_open_settings_button)),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = tokens.textPrimary,
+                        )
+                    }
+                }
             }
         }
     }

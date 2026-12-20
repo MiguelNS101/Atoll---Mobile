@@ -14,11 +14,27 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
+    val atollVersion = System.getenv("ATOLL_VERSION")
+      ?.trim()
+      ?.removePrefix("v")
+      ?.takeUnless { it.isBlank() }
+      ?: "0.1.0"
+    val semVerParts = atollVersion
+      .substringBefore('-')
+      .substringBefore('+')
+      .split('.')
+    val computedVersionCode = (
+      (semVerParts.getOrNull(0)?.toIntOrNull() ?: 0) * 10_000 +
+        (semVerParts.getOrNull(1)?.toIntOrNull() ?: 0) * 100 +
+        (semVerParts.getOrNull(2)?.toIntOrNull() ?: 0)
+      ).coerceAtLeast(1)
+
     applicationId = "com.aistudio.atoll.m4x8qk"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = computedVersionCode
+    versionName = atollVersion
+    buildConfigField("String", "GITHUB_REPO", "\"SEU_USUARIO/atoll-android\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -150,6 +166,7 @@ dependencies {
   implementation(libs.ktor.client.content.negotiation)
   implementation(libs.ktor.client.websockets)
   implementation(libs.mlkit.barcode.scanning)
+  implementation(libs.zxing.core)
   // implementation(libs.logging.interceptor)
   // implementation(libs.moshi.kotlin)
   // implementation(libs.okhttp)

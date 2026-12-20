@@ -52,6 +52,7 @@ class LanServerForegroundService : Service() {
             serviceScope.launch {
                 serverManager.stop()
                 AtollWidgetProvider.requestUpdate(applicationContext)
+                AtollLanQuickTileService.requestListeningState(applicationContext)
                 stopForegroundCompat()
                 stopSelf()
             }
@@ -69,6 +70,7 @@ class LanServerForegroundService : Service() {
                         updateNotification(buildNotification(state, starting = false))
                     }
                     AtollWidgetProvider.requestUpdate(applicationContext)
+                    AtollLanQuickTileService.requestListeningState(applicationContext)
                 }
             }
         }
@@ -76,6 +78,7 @@ class LanServerForegroundService : Service() {
         serviceScope.launch {
             val result = serverManager.start()
             AtollWidgetProvider.requestUpdate(applicationContext)
+            AtollLanQuickTileService.requestListeningState(applicationContext)
             if (result.isFailure) {
                 stopForegroundCompat()
                 stopSelf()

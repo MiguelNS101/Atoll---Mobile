@@ -43,7 +43,7 @@ object PairingUriCodec {
     )
 
     private val allowedKeysByDriver: Map<PairingDriver, Set<String>> = mapOf(
-        PairingDriver.LAN to setOf("baseUrl"),
+        PairingDriver.LAN to setOf("baseUrl", "fallbackUrl"),
         PairingDriver.SUPABASE to setOf("url", "anonKey"),
         PairingDriver.FIREBASE to setOf("projectId", "apiKey"),
         PairingDriver.GIST to setOf("gistId", "filename"),

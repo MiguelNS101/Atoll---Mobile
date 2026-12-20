@@ -20,6 +20,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.sync.SyncStatus
@@ -36,6 +38,8 @@ import com.example.ui.settings.SettingsScreen
 import com.example.ui.settings.SettingsViewModel
 import com.example.ui.theme.AtollTheme
 import com.example.ui.theme.LocalAtollTokens
+import com.example.ui.update.UpdateAvailableBanner
+import com.example.ui.update.UpdateReleaseDialog
 import com.example.ui.vault.VaultScreen
 import com.example.ui.vault.VaultViewModel
 import com.example.widget.AtollWidgetProvider
@@ -77,6 +81,7 @@ class MainActivity : ComponentActivity() {
             val activeBookmarks by viewModel.activeBookmarks.collectAsStateWithLifecycle()
             val lanServerState by container.lanServerManager.state.collectAsStateWithLifecycle()
             val syncState by container.syncManager.state.collectAsStateWithLifecycle()
+            val updateState by settingsViewModel.updateState.collectAsStateWithLifecycle()
             val widgetAction by pendingWidgetAction.collectAsStateWithLifecycle()
 
             // Initial null avoids flashing the main shell before DataStore emits onboardingCompleted
@@ -85,7 +90,18 @@ class MainActivity : ComponentActivity() {
             )
 
             var showGlobalSearch by remember { mutableStateOf(false) }
+            var showUpdateDialog by remember { mutableStateOf(false) }
             var openAddBookmarkTrigger by remember { mutableIntStateOf(0) }
+
+            LaunchedEffect(onboardingCompleted) {
+                if (onboardingCompleted == true) {
+                    settingsViewModel.maybeAutoCheckForUpdates()
+                }
+            }
+
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+                settingsViewModel.onResumeCheckPendingInstall(this@MainActivity)
+            }
 
             val navigateToIsland: (String) -> Unit = remember(viewModel, islandsViewModel) {
                 { islandId ->
@@ -190,6 +206,20 @@ class MainActivity : ComponentActivity() {
                                     viewModel.selectTab(AtollTab.SETTINGS)
                                 }
                             },
+                            topBanner = if (updateState.shouldShowBanner) {
+                                {
+                                    val available = updateState.availableUpdate
+                                    if (available != null) {
+                                        UpdateAvailableBanner(
+                                            update = available,
+                                            onUpdateClick = { showUpdateDialog = true },
+                                            onDismissClick = settingsViewModel::dismissUpdateBanner,
+                                        )
+                                    }
+                                }
+                            } else {
+                                null
+                            },
                             islandsContent = { tabModifier ->
                                 IslandsScreen(
                                     viewModel = islandsViewModel,
@@ -229,6 +259,19 @@ class MainActivity : ComponentActivity() {
                                 bookmarks = activeBookmarks,
                                 onSelectIsland = navigateToIsland,
                                 onDismiss = { showGlobalSearch = false },
+                            )
+                        }
+
+                        if (showUpdateDialog && updateState.availableUpdate != null) {
+                            UpdateReleaseDialog(
+                                updateState = updateState,
+                                onDownloadAndInstall = {
+                                    settingsViewModel.downloadAndInstallUpdate(this@MainActivity)
+                                },
+                                onOpenUnknownSources = {
+                                    settingsViewModel.openUnknownSourcesSettings(this@MainActivity)
+                                },
+                                onDismiss = { showUpdateDialog = false },
                             )
                         }
                     }
