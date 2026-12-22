@@ -1,6 +1,5 @@
 package com.example.ui.share
 
-import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
@@ -37,6 +36,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -76,8 +77,9 @@ import com.example.R
 import com.example.core.ColorToken
 import com.example.core.Island
 import com.example.core.IslandStatus
+import com.example.core.ParsedShareBatch
 import com.example.core.ParsedShareLink
-import com.example.core.parseSharedLink
+import com.example.core.parseSharedLinks
 import com.example.ui.islands.atollTextFieldColors
 import com.example.ui.theme.AtollTheme
 import com.example.ui.theme.LocalAtollTokens
@@ -88,8 +90,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Translucent overlay Share Target ("Enviar para Ilha") rendering a Material 3
- * ModalBottomSheet directly over the calling browser/app to send a link to an existing
- * or newly created Island in one tap.
+ * ModalBottomSheet directly over the calling browser/app to send one or multiple
+ * links to an existing or newly created Island in one tap.
  */
 class ShareIslandActivity : ComponentActivity() {
 
@@ -97,16 +99,15 @@ class ShareIslandActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val container = (application as AtollApp).container
-        val sharedText = intent?.getStringExtra(Intent.EXTRA_TEXT)
-        val sharedSubject = intent?.getStringExtra(Intent.EXTRA_SUBJECT)
+        val (sharedTexts, sharedSubject) = extractSharedPayload(intent, applicationContext)
 
-        val parsed = parseSharedLink(
-            sharedText = sharedText,
+        val batch = parseSharedLinks(
+            sharedTexts = sharedTexts,
             sharedSubject = sharedSubject,
             trackingParams = container.smartRules.trackingParams,
         )
 
-        if (parsed == null) {
+        if (batch.links.isEmpty()) {
             Toast.makeText(
                 applicationContext,
                 "Atoll • Nenhum link encontrado",
@@ -141,28 +142,41 @@ class ShareIslandActivity : ComponentActivity() {
 
             AtollTheme(themePack = activeThemePack) {
                 ShareToIslandBottomSheet(
-                    parsed = parsed,
+                    batch = batch,
                     islands = islands,
                     lastUsedIslandId = lastUsedIslandId,
                     isSubmitting = isSubmitting,
-                    onSelectIsland = { island, editedTitle ->
-                        if (isSubmitting) return@ShareToIslandBottomSheet
+                    onSelectIsland = { island, linksToSend, singleEditedTitle ->
+                        if (isSubmitting || linksToSend.isEmpty()) return@ShareToIslandBottomSheet
                         isSubmitting = true
                         scope.launch {
                             try {
                                 withContext(Dispatchers.IO) {
                                     val deviceId = container.localSettings.ensureDeviceId()
-                                    container.islandsUseCases.addTabToIsland(
-                                        islandId = island.id,
-                                        url = parsed.rawUrl,
-                                        title = editedTitle.trim().ifBlank { parsed.title },
-                                        sourceDevice = deviceId,
-                                    )
+                                    val isSingle = linksToSend.size == 1
+                                    for (link in linksToSend) {
+                                        val tabTitle = if (isSingle) {
+                                            singleEditedTitle.trim().ifBlank { link.title }
+                                        } else {
+                                            link.title
+                                        }
+                                        container.islandsUseCases.addTabToIsland(
+                                            islandId = island.id,
+                                            url = link.rawUrl,
+                                            title = tabTitle,
+                                            sourceDevice = deviceId,
+                                        )
+                                    }
                                     container.localSettings.setLastUsedIslandId(island.id)
+                                }
+                                val toastText = if (linksToSend.size == 1) {
+                                    "Enviado para ${island.name}"
+                                } else {
+                                    "${linksToSend.size} abas enviadas para ${island.name}"
                                 }
                                 Toast.makeText(
                                     applicationContext,
-                                    "Enviado para ${island.name}",
+                                    toastText,
                                     Toast.LENGTH_SHORT,
                                 ).show()
                                 finishWithoutAnimation()
@@ -176,8 +190,8 @@ class ShareIslandActivity : ComponentActivity() {
                             }
                         }
                     },
-                    onCreateAndSend = { newIslandName, colorToken, editedTitle ->
-                        if (isSubmitting) return@ShareToIslandBottomSheet
+                    onCreateAndSend = { newIslandName, colorToken, linksToSend, singleEditedTitle ->
+                        if (isSubmitting || linksToSend.isEmpty()) return@ShareToIslandBottomSheet
                         val trimmedName = newIslandName.trim()
                         if (trimmedName.isEmpty()) return@ShareToIslandBottomSheet
                         isSubmitting = true
@@ -189,18 +203,31 @@ class ShareIslandActivity : ComponentActivity() {
                                         name = trimmedName,
                                         colorToken = colorToken,
                                     )
-                                    container.islandsUseCases.addTabToIsland(
-                                        islandId = created.id,
-                                        url = parsed.rawUrl,
-                                        title = editedTitle.trim().ifBlank { parsed.title },
-                                        sourceDevice = deviceId,
-                                    )
+                                    val isSingle = linksToSend.size == 1
+                                    for (link in linksToSend) {
+                                        val tabTitle = if (isSingle) {
+                                            singleEditedTitle.trim().ifBlank { link.title }
+                                        } else {
+                                            link.title
+                                        }
+                                        container.islandsUseCases.addTabToIsland(
+                                            islandId = created.id,
+                                            url = link.rawUrl,
+                                            title = tabTitle,
+                                            sourceDevice = deviceId,
+                                        )
+                                    }
                                     container.localSettings.setLastUsedIslandId(created.id)
                                     created
                                 }
+                                val toastText = if (linksToSend.size == 1) {
+                                    "Enviado para ${createdIsland.name}"
+                                } else {
+                                    "${linksToSend.size} abas enviadas para ${createdIsland.name}"
+                                }
                                 Toast.makeText(
                                     applicationContext,
-                                    "Enviado para ${createdIsland.name}",
+                                    toastText,
                                     Toast.LENGTH_SHORT,
                                 ).show()
                                 finishWithoutAnimation()
@@ -234,23 +261,40 @@ class ShareIslandActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun ShareToIslandBottomSheet(
-    parsed: ParsedShareLink,
+    batch: ParsedShareBatch,
     islands: List<Island>,
     lastUsedIslandId: String?,
     isSubmitting: Boolean,
-    onSelectIsland: (Island, String) -> Unit,
-    onCreateAndSend: (name: String, colorToken: String, editedTitle: String) -> Unit,
+    onSelectIsland: (island: Island, links: List<ParsedShareLink>, singleEditedTitle: String) -> Unit,
+    onCreateAndSend: (
+        name: String,
+        colorToken: String,
+        links: List<ParsedShareLink>,
+        singleEditedTitle: String,
+    ) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val tokens = LocalAtollTokens.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    var editedTitle by rememberSaveable(parsed.normalized.canonicalUrl) {
-        mutableStateOf(parsed.title)
+    var selectedLinks by remember(batch) { mutableStateOf(batch.links) }
+    val isBatchMode = selectedLinks.size > 1
+    val singleLink = selectedLinks.firstOrNull() ?: return
+
+    var editedTitle by rememberSaveable(singleLink.normalized.canonicalUrl) {
+        mutableStateOf(singleLink.title)
     }
+    var showLinksPreview by rememberSaveable { mutableStateOf(true) }
     var showCreateForm by rememberSaveable { mutableStateOf(false) }
     var newIslandName by rememberSaveable { mutableStateOf("") }
     var selectedColorToken by rememberSaveable { mutableStateOf(ColorToken.BLUE.wireValue) }
+
+    val suggestedBatchName = remember(batch.suggestedGroupName, selectedLinks) {
+        resolveSuggestedIslandName(
+            suggestedGroupName = batch.suggestedGroupName,
+            links = selectedLinks,
+        )
+    }
 
     val orderedIslands = remember(islands, lastUsedIslandId) {
         if (lastUsedIslandId == null) {
@@ -265,13 +309,7 @@ private fun ShareToIslandBottomSheet(
         }
     }
 
-    val hostLabel = remember(parsed) {
-        if (parsed.normalized.subdomain != "@") {
-            "${parsed.normalized.subdomain}.${parsed.normalized.domain}"
-        } else {
-            parsed.normalized.domain
-        }
-    }
+    val hostLabel = remember(singleLink) { formatLinkHost(singleLink) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -299,6 +337,11 @@ private fun ShareToIslandBottomSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Sheet Header
+            val rawHeaderTitle = if (isBatchMode) {
+                stringResource(R.string.share_island_batch_header, selectedLinks.size)
+            } else {
+                stringResource(R.string.share_island_sheet_title)
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -307,13 +350,18 @@ private fun ShareToIslandBottomSheet(
                 Text(
                     text = tokens.formatLabel(
                         if (tokens.terminalChrome && tokens.commandPrefix.isNotEmpty()) {
-                            "${tokens.commandPrefix}${stringResource(R.string.share_island_sheet_title)}"
+                            "${tokens.commandPrefix}$rawHeaderTitle"
                         } else {
-                            stringResource(R.string.share_island_sheet_title)
+                            rawHeaderTitle
                         },
                     ),
                     style = MaterialTheme.typography.titleMedium,
                     color = tokens.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag(if (isBatchMode) "share_island_batch_header" else "share_island_header"),
                 )
 
                 IconButton(
@@ -328,119 +376,167 @@ private fun ShareToIslandBottomSheet(
                 }
             }
 
-            // Link preview card + editable title
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("share_island_preview_card"),
-                shape = tokens.cardShape,
-                color = tokens.surfaceElevated,
-                border = BorderStroke(tokens.borderWidth, tokens.border),
-            ) {
-                Column(
+            if (isBatchMode) {
+                // Multi-link collapsible & scrollable preview card with per-item remove button
+                BatchLinksPreviewCard(
+                    links = selectedLinks,
+                    expanded = showLinksPreview,
+                    enabled = !isSubmitting,
+                    onToggleExpanded = { showLinksPreview = !showLinksPreview },
+                    onRemoveLink = { linkToRemove ->
+                        val updated = selectedLinks.filterNot {
+                            it.normalized.canonicalUrl == linkToRemove.normalized.canonicalUrl
+                        }
+                        if (updated.isEmpty()) {
+                            onDismiss()
+                        } else {
+                            selectedLinks = updated
+                        }
+                    },
+                )
+
+                // Prominent CTA to create a new island with all links in this batch
+                Button(
+                    onClick = {
+                        if (!showCreateForm && newIslandName.isBlank()) {
+                            newIslandName = suggestedBatchName
+                        }
+                        showCreateForm = !showCreateForm
+                    },
+                    enabled = !isSubmitting,
+                    shape = tokens.buttonShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = tokens.primary,
+                        contentColor = tokens.onPrimary,
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                        .heightIn(min = 48.dp)
+                        .testTag("share_island_batch_create_button"),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Language,
-                            contentDescription = null,
-                            tint = tokens.primary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Text(
-                            text = hostLabel,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = tokens.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-
                     Text(
-                        text = parsed.normalized.canonicalUrl,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = tokens.textMuted,
+                        text = tokens.formatLabel(
+                            stringResource(R.string.share_island_batch_create_button, selectedLinks.size),
+                        ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-
-                    OutlinedTextField(
-                        value = editedTitle,
-                        onValueChange = { editedTitle = it },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("share_island_title_input"),
-                        singleLine = true,
-                        shape = tokens.inputShape,
-                        colors = atollTextFieldColors(),
-                        label = {
-                            Text(
-                                text = stringResource(R.string.share_island_title_label),
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        },
-                    )
                 }
-            }
-
-            // Inline "+ Nova ilha" toggle button
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = tokens.formatLabel(stringResource(R.string.tab_islands)),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = tokens.textMuted,
-                )
-
+            } else {
+                // Exact single-link preview card + editable title
                 Surface(
                     modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("share_island_new_button")
-                        .clip(tokens.buttonShape)
-                        .clickable(
-                            enabled = !isSubmitting,
-                            role = Role.Button,
-                            onClick = { showCreateForm = !showCreateForm },
-                        ),
-                    shape = tokens.buttonShape,
-                    color = if (showCreateForm) tokens.primary else tokens.surfaceElevated,
-                    border = BorderStroke(
-                        tokens.borderWidth,
-                        if (showCreateForm) tokens.primary else tokens.border,
-                    ),
+                        .fillMaxWidth()
+                        .testTag("share_island_preview_card"),
+                    shape = tokens.cardShape,
+                    color = tokens.surfaceElevated,
+                    border = BorderStroke(tokens.borderWidth, tokens.border),
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
-                            .heightIn(min = 38.dp)
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Add,
-                            contentDescription = null,
-                            tint = if (showCreateForm) tokens.onPrimary else tokens.primary,
-                            modifier = Modifier.size(16.dp),
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Language,
+                                contentDescription = null,
+                                tint = tokens.primary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = hostLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = tokens.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+
                         Text(
-                            text = tokens.formatLabel(stringResource(R.string.share_island_new_button)),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (showCreateForm) tokens.onPrimary else tokens.textPrimary,
+                            text = singleLink.normalized.canonicalUrl,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = tokens.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
+
+                        OutlinedTextField(
+                            value = editedTitle,
+                            onValueChange = { editedTitle = it },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("share_island_title_input"),
+                            singleLine = true,
+                            shape = tokens.inputShape,
+                            colors = atollTextFieldColors(),
+                            label = {
+                                Text(
+                                    text = stringResource(R.string.share_island_title_label),
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            },
+                        )
+                    }
+                }
+
+                // Inline "+ Nova ilha" toggle button (single-link mode)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = tokens.formatLabel(stringResource(R.string.tab_islands)),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = tokens.textMuted,
+                    )
+
+                    Surface(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("share_island_new_button")
+                            .clip(tokens.buttonShape)
+                            .clickable(
+                                enabled = !isSubmitting,
+                                role = Role.Button,
+                                onClick = { showCreateForm = !showCreateForm },
+                            ),
+                        shape = tokens.buttonShape,
+                        color = if (showCreateForm) tokens.primary else tokens.surfaceElevated,
+                        border = BorderStroke(
+                            tokens.borderWidth,
+                            if (showCreateForm) tokens.primary else tokens.border,
+                        ),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .heightIn(min = 38.dp)
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = null,
+                                tint = if (showCreateForm) tokens.onPrimary else tokens.primary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = tokens.formatLabel(stringResource(R.string.share_island_new_button)),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (showCreateForm) tokens.onPrimary else tokens.textPrimary,
+                            )
+                        }
                     }
                 }
             }
 
-            // Inline mini-form to create a new Island and insert the tab in one tap
+            // Inline mini-form to create a new Island and insert the tab(s) in one tap
             AnimatedVisibility(visible = showCreateForm) {
                 Surface(
                     modifier = Modifier
@@ -532,7 +628,12 @@ private fun ShareToIslandBottomSheet(
                             }
                             Button(
                                 onClick = {
-                                    onCreateAndSend(newIslandName, selectedColorToken, editedTitle)
+                                    onCreateAndSend(
+                                        newIslandName,
+                                        selectedColorToken,
+                                        selectedLinks,
+                                        editedTitle,
+                                    )
                                 },
                                 enabled = !isSubmitting && newIslandName.trim().isNotEmpty(),
                                 shape = tokens.buttonShape,
@@ -556,6 +657,14 @@ private fun ShareToIslandBottomSheet(
 
             HorizontalDivider(thickness = tokens.borderWidth, color = tokens.border)
 
+            if (isBatchMode) {
+                Text(
+                    text = tokens.formatLabel(stringResource(R.string.tab_islands)),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = tokens.textMuted,
+                )
+            }
+
             // Quick list of Islands (with lastUsedIslandId pinned at top)
             if (orderedIslands.isEmpty()) {
                 Surface(
@@ -568,7 +677,13 @@ private fun ShareToIslandBottomSheet(
                     border = BorderStroke(tokens.borderWidth, tokens.border),
                 ) {
                     Text(
-                        text = stringResource(R.string.share_island_empty_hint),
+                        text = stringResource(
+                            if (isBatchMode) {
+                                R.string.share_island_batch_empty_hint
+                            } else {
+                                R.string.share_island_empty_hint
+                            },
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = tokens.textMuted,
                         modifier = Modifier.padding(16.dp),
@@ -578,7 +693,7 @@ private fun ShareToIslandBottomSheet(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 320.dp)
+                        .heightIn(max = if (isBatchMode) 240.dp else 320.dp)
                         .testTag("share_island_list"),
                     contentPadding = PaddingValues(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -596,13 +711,149 @@ private fun ShareToIslandBottomSheet(
                             accentColor = accentColor,
                             isLastUsed = isLastUsed,
                             enabled = !isSubmitting,
-                            onClick = { onSelectIsland(island, editedTitle) },
+                            onClick = { onSelectIsland(island, selectedLinks, editedTitle) },
                         )
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(4.dp))
+        }
+    }
+}
+
+@Composable
+private fun BatchLinksPreviewCard(
+    links: List<ParsedShareLink>,
+    expanded: Boolean,
+    enabled: Boolean,
+    onToggleExpanded: () -> Unit,
+    onRemoveLink: (ParsedShareLink) -> Unit,
+) {
+    val tokens = LocalAtollTokens.current
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("share_island_batch_preview_card"),
+        shape = tokens.cardShape,
+        color = tokens.surfaceElevated,
+        border = BorderStroke(tokens.borderWidth, tokens.border),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("share_island_batch_preview_toggle")
+                    .clickable(
+                        enabled = enabled,
+                        role = Role.Button,
+                        onClick = onToggleExpanded,
+                    )
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Language,
+                        contentDescription = null,
+                        tint = tokens.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = tokens.formatLabel(
+                            stringResource(
+                                if (expanded) {
+                                    R.string.share_island_batch_preview_hide
+                                } else {
+                                    R.string.share_island_batch_preview_show
+                                },
+                                links.size,
+                            ),
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = tokens.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Icon(
+                    imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    contentDescription = null,
+                    tint = tokens.textMuted,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+            AnimatedVisibility(visible = expanded) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(thickness = tokens.borderWidth, color = tokens.border)
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 180.dp)
+                            .testTag("share_island_batch_links_list"),
+                    ) {
+                        items(
+                            items = links,
+                            key = { it.normalized.canonicalUrl },
+                        ) { link ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                                ) {
+                                    Text(
+                                        text = link.title,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = tokens.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = formatLinkHost(link),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = tokens.textMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+
+                                IconButton(
+                                    onClick = { onRemoveLink(link) },
+                                    enabled = enabled,
+                                    modifier = Modifier.testTag(
+                                        "share_island_batch_remove_${link.normalized.canonicalUrl.hashCode()}",
+                                    ),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Close,
+                                        contentDescription = stringResource(
+                                            R.string.share_island_batch_remove_link_cd,
+                                            link.title,
+                                        ),
+                                        tint = tokens.textMuted,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -705,4 +956,29 @@ private fun ShareIslandRow(
             )
         }
     }
+}
+
+private fun formatLinkHost(link: ParsedShareLink): String =
+    if (link.normalized.subdomain != "@") {
+        "${link.normalized.subdomain}.${link.normalized.domain}"
+    } else {
+        link.normalized.domain
+    }
+
+private fun resolveSuggestedIslandName(
+    suggestedGroupName: String?,
+    links: List<ParsedShareLink>,
+): String {
+    val explicit = suggestedGroupName?.trim().orEmpty()
+    if (explicit.isNotEmpty()) return explicit.take(80)
+
+    val counts = LinkedHashMap<String, Int>()
+    for (link in links) {
+        val domain = link.normalized.domain.trim()
+        if (domain.isNotEmpty()) {
+            counts[domain] = (counts[domain] ?: 0) + 1
+        }
+    }
+    val topDomain = counts.entries.maxByOrNull { it.value }?.key.orEmpty()
+    return topDomain.take(80)
 }

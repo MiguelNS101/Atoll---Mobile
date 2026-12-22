@@ -74,4 +74,67 @@ class ShareTargetsManifestTest {
             (islandInfo.flags and ActivityInfo.FLAG_EXCLUDE_FROM_RECENTS) != 0,
         )
     }
+
+    @Test
+    fun `manifest resolves exact same two share targets for ACTION_SEND_MULTIPLE text plain`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val pm = context.packageManager
+
+        val sendMultipleIntent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = "text/plain"
+            setPackage(context.packageName)
+        }
+
+        val resolved = pm.queryIntentActivities(sendMultipleIntent, PackageManager.MATCH_DEFAULT_ONLY)
+
+        assertEquals(2, resolved.size)
+
+        val bookmarkTarget = resolved.firstOrNull {
+            it.activityInfo.name == ShareBookmarkActivity::class.java.name
+        }
+        val islandTarget = resolved.firstOrNull {
+            it.activityInfo.name == ShareIslandActivity::class.java.name
+        }
+
+        assertNotNull("ShareBookmarkActivity must be registered as ACTION_SEND_MULTIPLE text/plain", bookmarkTarget)
+        assertNotNull("ShareIslandActivity must be registered as ACTION_SEND_MULTIPLE text/plain", islandTarget)
+
+        assertEquals("Salvar Favorito", bookmarkTarget!!.loadLabel(pm).toString())
+        assertEquals("Enviar para Ilha", islandTarget!!.loadLabel(pm).toString())
+        assertNotEquals(bookmarkTarget.activityInfo.icon, islandTarget.activityInfo.icon)
+    }
+
+    @Test
+    fun `extractSharedPayload reads ACTION_SEND_MULTIPLE and ClipData without duplicating extras`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = "text/plain"
+            putStringArrayListExtra(
+                Intent.EXTRA_TEXT,
+                arrayListOf(
+                    "https://kotlinlang.org",
+                    "https://developer.android.com",
+                ),
+            )
+            putExtra(Intent.EXTRA_SUBJECT, "Pesquisa Android")
+            clipData = android.content.ClipData.newPlainText(
+                "links",
+                "https://kotlinlang.org",
+            ).apply {
+                addItem(android.content.ClipData.Item("https://ktor.io"))
+            }
+        }
+
+        val (texts, subject) = extractSharedPayload(intent, context)
+
+        assertEquals("Pesquisa Android", subject)
+        assertEquals(
+            listOf(
+                "https://kotlinlang.org",
+                "https://developer.android.com",
+                "https://ktor.io",
+            ),
+            texts,
+        )
+    }
 }

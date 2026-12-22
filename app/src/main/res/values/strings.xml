@@ -63,6 +63,12 @@
     <string name="share_island_create_and_send">Criar e enviar</string>
     <string name="share_island_cancel">Cancelar</string>
     <string name="share_island_empty_hint">Nenhuma ilha criada ainda. Crie sua primeira ilha acima para enviar este link.</string>
+    <string name="share_island_batch_header">%1$d links prontos para ilha</string>
+    <string name="share_island_batch_create_button">+ Criar nova ilha com estes %1$d links</string>
+    <string name="share_island_batch_preview_show">Ver links (%1$d)</string>
+    <string name="share_island_batch_preview_hide">Ocultar links (%1$d)</string>
+    <string name="share_island_batch_remove_link_cd">Remover %1$s da lista</string>
+    <string name="share_island_batch_empty_hint">Nenhuma ilha criada ainda. Crie sua primeira ilha acima para enviar estes links.</string>
     <string name="cd_close_share_sheet">Fechar envio para ilha</string>
 
     <!-- Settings Phase 3.3 -->

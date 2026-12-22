@@ -86,4 +86,83 @@ class ShareIntentParserTest {
         assertNull(parseSharedLink("Apenas uma nota sem link nenhum!", "Nota", rules.trackingParams))
         assertNull(parseSharedLink("javascript:alert(1)", "Script", rules.trackingParams))
     }
+
+    @Test
+    fun `extracts four urls from chrome multiline block with alternating titles and strips utm_source`() {
+        val rules = loadRules()
+        val chromeBlock = """
+            Guia Jetpack Compose
+            https://developer.android.com/compose?utm_source=chrome_share&utm_medium=android
+            Kotlin Coroutines — https://kotlinlang.org/docs/coroutines-overview.html?utm_source=newsletter!
+
+            Documentação Ktor Client
+            https://ktor.io/docs/client-create-new-application.html?utm_source=tabs_group
+            https://github.com/JetBrains/kotlin?utm_source=android_tabs.
+        """.trimIndent()
+
+        val batch = parseSharedLinks(
+            sharedTexts = listOf(chromeBlock),
+            sharedSubject = null,
+            trackingParams = rules.trackingParams,
+        )
+
+        assertNull(batch.suggestedGroupName)
+        assertEquals(4, batch.links.size)
+
+        assertEquals("https://developer.android.com/compose", batch.links[0].normalized.canonicalUrl)
+        assertEquals("Guia Jetpack Compose", batch.links[0].title)
+        assertFalse(batch.links[0].titleWasInferred)
+
+        assertEquals("https://kotlinlang.org/docs/coroutines-overview.html", batch.links[1].normalized.canonicalUrl)
+        assertEquals("Kotlin Coroutines", batch.links[1].title)
+        assertFalse(batch.links[1].titleWasInferred)
+
+        assertEquals("https://ktor.io/docs/client-create-new-application.html", batch.links[2].normalized.canonicalUrl)
+        assertEquals("Documentação Ktor Client", batch.links[2].title)
+        assertFalse(batch.links[2].titleWasInferred)
+
+        assertEquals("https://github.com/JetBrains/kotlin", batch.links[3].normalized.canonicalUrl)
+        assertTrue(batch.links[3].titleWasInferred)
+    }
+
+    @Test
+    fun `deduplicates canonical urls across ACTION_SEND_MULTIPLE entries while preserving order`() {
+        val rules = loadRules()
+        val batch = parseSharedLinks(
+            sharedTexts = listOf(
+                "https://docs.python.org/3/library/asyncio.html?utm_source=share1",
+                "Rust Book\nhttps://doc.rust-lang.org/book/",
+                "Asyncio Docs — https://docs.python.org/3/library/asyncio.html?utm_campaign=dup",
+            ),
+            sharedSubject = null,
+            trackingParams = rules.trackingParams,
+        )
+
+        assertEquals(2, batch.links.size)
+        assertEquals("https://docs.python.org/3/library/asyncio.html", batch.links[0].normalized.canonicalUrl)
+        // Duplicate entry with explicit title enriches previously inferred title without reordering
+        assertEquals("Asyncio Docs", batch.links[0].title)
+        assertFalse(batch.links[0].titleWasInferred)
+
+        assertEquals("https://doc.rust-lang.org/book", batch.links[1].normalized.canonicalUrl)
+        assertEquals("Rust Book", batch.links[1].title)
+        assertFalse(batch.links[1].titleWasInferred)
+    }
+
+    @Test
+    fun `sets suggestedGroupName from sharedSubject when multiple urls are shared`() {
+        val rules = loadRules()
+        val batch = parseSharedLinks(
+            sharedTexts = listOf(
+                "https://www.tomshardware.com/reviews/best-cpus",
+                "https://www.techpowerup.com/gpu-specs/",
+                "https://pcpartpicker.com/list/",
+            ),
+            sharedSubject = "Pesquisa PC",
+            trackingParams = rules.trackingParams,
+        )
+
+        assertEquals(3, batch.links.size)
+        assertEquals("Pesquisa PC", batch.suggestedGroupName)
+    }
 }
