@@ -270,7 +270,7 @@
     <string name="update_card_subtitle">Verifique novas versões do Atoll diretamente nas Releases do GitHub e instale o APK com um toque.</string>
     <string name="update_card_current_version">Versão atual: v%1$s</string>
     <string name="update_card_repo_label">Repositório GitHub (usuario/repo)</string>
-    <string name="update_card_repo_placeholder">SEU_USUARIO/atoll-android</string>
+    <string name="update_card_repo_placeholder">MiguelNS101/Atoll---Mobile</string>
     <string name="update_card_check_now">Verificar agora</string>
     <string name="update_card_checking">Verificando…</string>
     <string name="update_card_up_to_date">Você já está na versão mais recente (v%1$s).</string>

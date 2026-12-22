@@ -95,7 +95,11 @@ class LocalSettingsRepository(
         .distinctUntilChanged()
 
     val updateGithubRepo: Flow<String> = safePreferences
-        .map { prefs -> prefs[KEY_UPDATE_GITHUB_REPO]?.takeIf { it.isNotBlank() } ?: BuildConfig.GITHUB_REPO }
+        .map { prefs ->
+            prefs[KEY_UPDATE_GITHUB_REPO]
+                ?.takeIf { it.isNotBlank() && !it.contains("SEU_USUARIO", ignoreCase = true) }
+                ?: BuildConfig.GITHUB_REPO
+        }
         .distinctUntilChanged()
 
     val lastUpdateCheckAt: Flow<Long> = safePreferences

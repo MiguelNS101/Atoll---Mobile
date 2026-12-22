@@ -34,7 +34,7 @@ android {
     targetSdk = 36
     versionCode = computedVersionCode
     versionName = atollVersion
-    buildConfigField("String", "GITHUB_REPO", "\"SEU_USUARIO/atoll-android\"")
+    buildConfigField("String", "GITHUB_REPO", "\"MiguelNS101/Atoll---Mobile\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
