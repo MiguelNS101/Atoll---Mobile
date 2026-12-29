@@ -8,6 +8,8 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -80,6 +83,7 @@ import com.example.ui.util.copyUrlToClipboard
 import com.example.ui.util.openUrlInCustomTab
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun IslandCard(
     item: IslandWithTabs,
@@ -87,7 +91,8 @@ fun IslandCard(
     isFocused: Boolean,
     viewMode: String = LocalSettingsRepository.ISLANDS_VIEW_LIST,
     onToggleExpand: () -> Unit,
-    onToggleStatus: () -> Unit,
+    onOpenIslandBrowser: (initialTabId: String?) -> Unit,
+    onParkIsland: () -> Unit,
     onTogglePin: () -> Unit,
     onEdit: () -> Unit,
     onPromote: () -> Unit,
@@ -232,32 +237,122 @@ fun IslandCard(
                     }
                 }
 
-                // Header action bar (full 48dp touch targets)
+                // Primary Island Actions: Restore / Open Browser, Park (when active), and Archive
+                val isParked = island.status == IslandStatus.PARKED
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .clip(tokens.buttonShape)
+                            .clickable {
+                                onOpenIslandBrowser(item.tabs.firstOrNull()?.id)
+                            }
+                            .testTag("island_open_browser_${island.id}"),
+                        shape = tokens.buttonShape,
+                        color = tokens.primary,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (isParked) {
+                                    Icons.Filled.PlayCircleOutline
+                                } else {
+                                    Icons.Filled.Public
+                                },
+                                contentDescription = null,
+                                tint = tokens.onPrimary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = tokens.formatLabel(
+                                    stringResource(
+                                        if (isParked) R.string.island_action_restore else R.string.island_action_open,
+                                    ),
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = tokens.onPrimary,
+                            )
+                        }
+                    }
+
+                    if (!isParked) {
+                        Surface(
+                            modifier = Modifier
+                                .clip(tokens.buttonShape)
+                                .clickable(onClick = onParkIsland)
+                                .testTag("island_status_${island.id}"),
+                            shape = tokens.buttonShape,
+                            color = tokens.surfaceElevated,
+                            border = BorderStroke(tokens.borderWidth, tokens.border),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.PauseCircleOutline,
+                                    contentDescription = null,
+                                    tint = tokens.textPrimary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = tokens.formatLabel(stringResource(R.string.island_action_park)),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = tokens.textPrimary,
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .clip(tokens.buttonShape)
+                            .clickable(onClick = onPromote)
+                            .testTag("island_promote_${island.id}"),
+                        shape = tokens.buttonShape,
+                        color = tokens.surfaceElevated,
+                        border = BorderStroke(tokens.borderWidth, tokens.border),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.BookmarkAdd,
+                                contentDescription = null,
+                                tint = tokens.tertiary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = tokens.formatLabel(stringResource(R.string.island_action_archive)),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = tokens.textPrimary,
+                            )
+                        }
+                    }
+                }
+
+                // Secondary utility icons (Pin, Edit, Export, Delete — full 48dp touch targets)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    IconButton(
-                        onClick = onToggleStatus,
-                        modifier = Modifier.testTag("island_status_${island.id}"),
-                    ) {
-                        Icon(
-                            imageVector = if (island.status == IslandStatus.ACTIVE) {
-                                Icons.Filled.PauseCircleOutline
-                            } else {
-                                Icons.Filled.PlayCircleOutline
-                            },
-                            contentDescription = if (island.status == IslandStatus.ACTIVE) {
-                                "Estacionar ilha"
-                            } else {
-                                "Ativar ilha"
-                            },
-                            tint = tokens.textMuted,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-
                     IconButton(
                         onClick = onTogglePin,
                         modifier = Modifier.testTag("island_pin_${island.id}"),
@@ -278,18 +373,6 @@ fun IslandCard(
                             imageVector = Icons.Filled.Edit,
                             contentDescription = "Editar ilha",
                             tint = tokens.textMuted,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onPromote,
-                        modifier = Modifier.testTag("island_promote_${island.id}"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.BookmarkAdd,
-                            contentDescription = "Arquivar ilha na Biblioteca",
-                            tint = tokens.tertiary,
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -422,6 +505,9 @@ fun IslandCard(
                                     tabs = item.tabs,
                                     accentColor = accentColor,
                                     onOpen = { tab ->
+                                        onOpenIslandBrowser(tab.id)
+                                    },
+                                    onOpenExternal = { tab ->
                                         openUrlInCustomTab(
                                             context = context,
                                             url = tab.url,
@@ -442,6 +528,9 @@ fun IslandCard(
                                 ReorderableTabList(
                                     tabs = item.tabs,
                                     onOpen = { tab ->
+                                        onOpenIslandBrowser(tab.id)
+                                    },
+                                    onOpenExternal = { tab ->
                                         openUrlInCustomTab(
                                             context = context,
                                             url = tab.url,
@@ -471,6 +560,7 @@ fun IslandCard(
 private fun ReorderableTabList(
     tabs: List<IslandTab>,
     onOpen: (IslandTab) -> Unit,
+    onOpenExternal: (IslandTab) -> Unit,
     onCopy: (IslandTab) -> Unit,
     onMoveUp: (String) -> Unit,
     onMoveDown: (String) -> Unit,
@@ -502,6 +592,7 @@ private fun ReorderableTabList(
                 isDropTarget = isDropTarget,
                 showDragHandle = tabs.size > 1,
                 onOpen = { onOpen(tab) },
+                onOpenExternal = { onOpenExternal(tab) },
                 onCopy = { onCopy(tab) },
                 onMoveUp = { onMoveUp(tab.id) },
                 onMoveDown = { onMoveDown(tab.id) },
@@ -567,6 +658,7 @@ private fun ReorderableTabGrid(
     tabs: List<IslandTab>,
     accentColor: Color,
     onOpen: (IslandTab) -> Unit,
+    onOpenExternal: (IslandTab) -> Unit,
     onCopy: (IslandTab) -> Unit,
     onMoveUp: (String) -> Unit,
     onMoveDown: (String) -> Unit,
@@ -610,6 +702,7 @@ private fun ReorderableTabGrid(
                         isDropTarget = isDropTarget,
                         showDragHandle = tabs.size > 1,
                         onOpen = { onOpen(tab) },
+                        onOpenExternal = { onOpenExternal(tab) },
                         onCopy = { onCopy(tab) },
                         onMoveUp = { onMoveUp(tab.id) },
                         onMoveDown = { onMoveDown(tab.id) },
@@ -694,6 +787,7 @@ private fun IslandTabRow(
     isDropTarget: Boolean,
     showDragHandle: Boolean,
     onOpen: () -> Unit,
+    onOpenExternal: () -> Unit,
     onCopy: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
@@ -788,6 +882,7 @@ private fun IslandTabRow(
                     canMoveUp = canMoveUp,
                     canMoveDown = canMoveDown,
                     onDismiss = { menuExpanded = false },
+                    onOpenExternal = onOpenExternal,
                     onCopy = onCopy,
                     onMoveUp = onMoveUp,
                     onMoveDown = onMoveDown,
@@ -808,6 +903,7 @@ private fun IslandTabGridCard(
     isDropTarget: Boolean,
     showDragHandle: Boolean,
     onOpen: () -> Unit,
+    onOpenExternal: () -> Unit,
     onCopy: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
@@ -908,6 +1004,7 @@ private fun IslandTabGridCard(
                         canMoveUp = canMoveUp,
                         canMoveDown = canMoveDown,
                         onDismiss = { menuExpanded = false },
+                        onOpenExternal = onOpenExternal,
                         onCopy = onCopy,
                         onMoveUp = onMoveUp,
                         onMoveDown = onMoveDown,
@@ -959,6 +1056,7 @@ private fun TabActionsMenu(
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onDismiss: () -> Unit,
+    onOpenExternal: () -> Unit,
     onCopy: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
@@ -970,6 +1068,21 @@ private fun TabActionsMenu(
         onDismissRequest = onDismiss,
         containerColor = tokens.surface,
     ) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.island_tab_open_chrome), color = tokens.textPrimary) },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                    contentDescription = null,
+                    tint = tokens.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+            },
+            onClick = {
+                onDismiss()
+                onOpenExternal()
+            },
+        )
         DropdownMenuItem(
             text = { Text("Copiar URL", color = tokens.textPrimary) },
             leadingIcon = {

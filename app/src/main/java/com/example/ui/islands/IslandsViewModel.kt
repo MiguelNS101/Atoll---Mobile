@@ -264,6 +264,29 @@ class IslandsViewModel(
         }
     }
 
+    fun ensureIslandActive(islandId: String) {
+        val current = uiState.value.islands.firstOrNull { it.island.id == islandId }?.island
+        if (current != null && current.status == IslandStatus.ACTIVE) return
+        viewModelScope.launch {
+            islandsUseCases.updateIsland(
+                islandId = islandId,
+                status = IslandStatus.ACTIVE.wireValue,
+            )
+        }
+    }
+
+    fun parkIsland(islandId: String) {
+        viewModelScope.launch {
+            val updated = islandsUseCases.updateIsland(
+                islandId = islandId,
+                status = IslandStatus.PARKED.wireValue,
+            )
+            if (updated != null) {
+                statusMessage.value = "Ilha \"${updated.name}\" estacionada."
+            }
+        }
+    }
+
     fun deleteIsland(islandId: String) {
         viewModelScope.launch {
             val deleted = islandsUseCases.deleteIsland(islandId)
@@ -358,7 +381,7 @@ class IslandsViewModel(
                     expandedIslandIds.update { it - islandId }
                 }
                 statusMessage.value =
-                    "Arquivado em \"${result.folderPath}\": ${result.createdCount} novos, ${result.mergedCount} mesclados."
+                    "Ilha arquivada em ${result.folderPath} (${result.createdCount} criados, ${result.mergedCount} atualizados)"
             }.onFailure { err ->
                 statusMessage.value = err.message ?: "Não foi possível arquivar a ilha."
             }

@@ -280,4 +280,27 @@
     <string name="update_card_downloading_indeterminate">Baixando APK…</string>
     <string name="update_card_unknown_sources_hint">Permita a instalação de apps desconhecidos para o Atoll nas configurações do Android e volte para concluir a instalação.</string>
     <string name="update_card_open_permission">Permitir instalação de APK</string>
+
+    <!-- Island Card & Internal Multi-Tab Browser -->
+    <string name="island_action_restore">Restaurar</string>
+    <string name="island_action_open">Abrir Ilha</string>
+    <string name="island_action_park">Estacionar</string>
+    <string name="island_action_archive">Arquivar</string>
+    <string name="island_tab_open_chrome">Abrir no Chrome</string>
+    <string name="browser_cd_minimize">Minimizar navegador da ilha</string>
+    <string name="browser_cd_back">Página anterior</string>
+    <string name="browser_cd_forward">Próxima página</string>
+    <string name="browser_cd_reload">Recarregar página</string>
+    <string name="browser_cd_stop">Parar carregamento</string>
+    <string name="browser_cd_open_chrome">Abrir no Chrome</string>
+    <string name="browser_cd_save_bookmark">Salvar nos Favoritos</string>
+    <string name="browser_cd_new_tab">Nova aba na ilha</string>
+    <string name="browser_cd_close_tab">Fechar aba %1$s</string>
+    <string name="browser_url_placeholder">Digite uma URL ou pesquise…</string>
+    <string name="browser_empty_title">Nenhuma aba nesta ilha</string>
+    <string name="browser_empty_subtitle">Adicione uma nova aba para começar a navegar dentro desta ilha.</string>
+    <string name="browser_new_tab_dialog_title">Nova aba na ilha</string>
+    <string name="browser_new_tab_input_label">URL ou pesquisa</string>
+    <string name="browser_new_tab_input_placeholder">ex.: github.com ou receita bolo</string>
+    <string name="browser_new_tab_open_button">Abrir aba</string>
 </resources>

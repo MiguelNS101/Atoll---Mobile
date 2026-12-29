@@ -198,6 +198,64 @@ class IslandsUseCases(
         return AddTabResult(tab = saved, status = AddTabStatus.CREATED)
     }
 
+    /**
+     * Updates an existing active IslandTab in-place when the user navigates inside the
+     * internal WebView browser, skipping writes if canonical URL, raw URL, and title
+     * have not changed.
+     */
+    suspend fun updateTabNavigation(
+        tabId: String,
+        url: String,
+        title: String? = null,
+        sourceDevice: String,
+        nowMs: Long = System.currentTimeMillis(),
+    ): IslandTab? {
+        val trimmedUrl = url.trim()
+        if (!trimmedUrl.startsWith("http://", ignoreCase = true) &&
+            !trimmedUrl.startsWith("https://", ignoreCase = true)
+        ) {
+            return null
+        }
+
+        val existing = islandDao.getTabById(tabId)?.toDomain() ?: return null
+        if (existing.deletedAt != null) return null
+
+        val normalized = runCatching {
+            UrlNormalizer.normalizeUrl(trimmedUrl, rules.trackingParams)
+        }.getOrNull() ?: return null
+
+        val explicitTitle = title
+            ?.trim()
+            ?.takeIf { candidate ->
+                candidate.isNotEmpty() &&
+                    !candidate.equals("about:blank", ignoreCase = true) &&
+                    !candidate.startsWith("http://", ignoreCase = true) &&
+                    !candidate.startsWith("https://", ignoreCase = true)
+            }
+            ?.take(140)
+
+        val urlChanged = existing.canonicalUrl != normalized.canonicalUrl
+        val resolvedTitle = when {
+            explicitTitle != null -> explicitTitle
+            urlChanged -> UrlNormalizer.inferTitleFromUrl(normalized)
+            else -> existing.title
+        }
+
+        if (!urlChanged && existing.url == normalized.url && existing.title == resolvedTitle) {
+            return existing
+        }
+
+        val updated = existing.copy(
+            url = normalized.url,
+            canonicalUrl = normalized.canonicalUrl,
+            domain = normalized.domain,
+            title = resolvedTitle,
+            sourceDevice = sourceDevice.ifBlank { existing.sourceDevice },
+            updatedAt = nowMs,
+        )
+        return outboxRepository.upsertIslandTab(updated, nowMs = nowMs)
+    }
+
     suspend fun removeTabFromIsland(
         tabId: String,
         nowMs: Long = System.currentTimeMillis(),

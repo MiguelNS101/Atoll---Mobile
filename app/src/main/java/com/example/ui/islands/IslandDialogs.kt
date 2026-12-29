@@ -295,7 +295,7 @@ fun PromoteIslandDialog(
     val defaultPath = remember(island.id, island.name) {
         "Ilhas/" + island.name.replace("/", "-").trim()
     }
-    var folderPath by remember(island.id) { mutableStateOf(defaultPath) }
+    var folderPath by remember(island.id, defaultPath) { mutableStateOf(defaultPath) }
     var afterAction by remember(island.id) { mutableStateOf(PromoteAfterAction.PARK) }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -347,7 +347,7 @@ fun PromoteIslandDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 44.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(tokens.buttonShape)
                                 .clickable(
                                     role = Role.RadioButton,

@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,6 +29,8 @@ import com.example.sync.SyncStatus
 import com.example.ui.AtollShellScreen
 import com.example.ui.AtollTab
 import com.example.ui.AtollViewModel
+import com.example.ui.browser.IslandBrowserScreen
+import com.example.ui.browser.IslandWebViewPool
 import com.example.ui.devices.DevicesScreen
 import com.example.ui.devices.DevicesViewModel
 import com.example.ui.islands.IslandsScreen
@@ -92,6 +95,14 @@ class MainActivity : ComponentActivity() {
             var showGlobalSearch by remember { mutableStateOf(false) }
             var showUpdateDialog by remember { mutableStateOf(false) }
             var openAddBookmarkTrigger by remember { mutableIntStateOf(0) }
+            var openedBrowserSession by remember { mutableStateOf<Pair<String, String?>?>(null) }
+
+            val browserWebViewPool = remember { IslandWebViewPool(maxAlive = 5) }
+            DisposableEffect(Unit) {
+                onDispose {
+                    browserWebViewPool.destroyAll()
+                }
+            }
 
             LaunchedEffect(onboardingCompleted) {
                 if (onboardingCompleted == true) {
@@ -178,13 +189,18 @@ class MainActivity : ComponentActivity() {
                     }
 
                     true -> {
-                        BackHandler(enabled = showGlobalSearch || selectedTab != AtollTab.ISLANDS) {
+                        BackHandler(
+                            enabled = openedBrowserSession == null &&
+                                (showGlobalSearch || selectedTab != AtollTab.ISLANDS),
+                        ) {
                             if (showGlobalSearch) {
                                 showGlobalSearch = false
                             } else {
                                 viewModel.selectTab(AtollTab.ISLANDS)
                             }
                         }
+
+                        Box(modifier = Modifier.fillMaxSize()) {
 
                         AtollShellScreen(
                             selectedTab = selectedTab,
@@ -223,6 +239,18 @@ class MainActivity : ComponentActivity() {
                             islandsContent = { tabModifier ->
                                 IslandsScreen(
                                     viewModel = islandsViewModel,
+                                    onOpenIslandBrowser = { islandId, initialTabId ->
+                                        openedBrowserSession = islandId to initialTabId
+                                    },
+                                    onParkIsland = { islandId ->
+                                        val tabIds = activeTabs
+                                            .filter { it.islandId == islandId }
+                                            .map { it.id }
+                                        browserWebViewPool.destroyTabs(tabIds)
+                                        if (openedBrowserSession?.first == islandId) {
+                                            openedBrowserSession = null
+                                        }
+                                    },
                                     modifier = tabModifier,
                                 )
                             },
@@ -273,6 +301,22 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onDismiss = { showUpdateDialog = false },
                             )
+                        }
+
+                        openedBrowserSession?.let { (browserIslandId, initialTabId) ->
+                            IslandBrowserScreen(
+                                islandId = browserIslandId,
+                                initialTabId = initialTabId,
+                                container = container,
+                                webViewPool = browserWebViewPool,
+                                onMinimize = { openedBrowserSession = null },
+                                onParked = { parkedName ->
+                                    openedBrowserSession = null
+                                    islandsViewModel.postStatus("Ilha \"$parkedName\" estacionada.")
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                         }
                     }
                 }

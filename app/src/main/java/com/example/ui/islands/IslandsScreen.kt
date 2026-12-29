@@ -61,6 +61,8 @@ import com.example.ui.theme.LocalAtollTokens
 @Composable
 fun IslandsScreen(
     viewModel: IslandsViewModel,
+    onOpenIslandBrowser: (islandId: String, initialTabId: String?) -> Unit = { _, _ -> },
+    onParkIsland: (islandId: String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val tokens = LocalAtollTokens.current
@@ -385,7 +387,14 @@ fun IslandsScreen(
                             isFocused = island.id == state.focusedIslandId,
                             viewMode = state.viewMode,
                             onToggleExpand = { viewModel.toggleExpand(island.id) },
-                            onToggleStatus = { viewModel.toggleStatus(island.id) },
+                            onOpenIslandBrowser = { initialTabId ->
+                                viewModel.ensureIslandActive(island.id)
+                                onOpenIslandBrowser(island.id, initialTabId)
+                            },
+                            onParkIsland = {
+                                onParkIsland(island.id)
+                                viewModel.parkIsland(island.id)
+                            },
                             onTogglePin = { viewModel.togglePin(island.id) },
                             onEdit = { editingIsland = island },
                             onPromote = { promoteTarget = island },
